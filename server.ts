@@ -52,62 +52,84 @@ export async function createApp() {
     });
   }
 
-  // Seeddream Image Generation API
-  app.post("/api/seeddream-image", async (req, res) => {
-    try {
-      const { prompt } = req.body;
-      const seedreamKey = process.env.SEEDREAM_API_KEY;
-      
-      if (!seedreamKey) {
-        return res.status(500).json({ error: "SEEDREAM_API_KEY not configured in server" });
-      }
+  // Atlas Cloud Image Generation — สร้างรูปผ่าน Atlas Cloud API (submit task → poll result)
+  // ใช้ key จาก env ATLASCLOUD_API_KEY
+  const ATLAS_BASE_URL = 'https://api.atlascloud.ai/api/v1';
+  const ATLAS_IMAGE_MODEL = 'bytedance/seedream-v5.0-lite';
 
-      if (!prompt) {
-        return res.status(400).json({ error: "Prompt is required" });
-      }
-
-      const url = 'https://ark.ap-southeast.bytepluses.com/api/v3/images/generations';
-      const bodyStr = JSON.stringify({
-        model: 'seedream-4-5-251128',
-        prompt: prompt,
-        n: 1,
-        size: '2560x1440',
-        watermark: false
-      });
-
-      const response = await fetchHttpsJson(
-        url, 
-        bodyStr, 
-        {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${seedreamKey}`
-        }
-      );
-
-      if (response.status === 200 && response.data?.data?.[0]) {
-        const imgData = response.data.data[0];
-        if (imgData.b64_json) {
-          return res.json({ url: `data:image/jpeg;base64,${imgData.b64_json}` });
-        } else if (imgData.url) {
-          try {
-            const fetchImg = await fetch(imgData.url);
-            const imgBuf = await fetchImg.arrayBuffer();
-            const base64Image = Buffer.from(imgBuf).toString('base64');
-            return res.json({ url: `data:image/jpeg;base64,${base64Image}` });
-          } catch (e) {
-            console.error('Failed to download image on server:', e);
-            return res.status(500).json({ error: "Failed to download generated image on server" });
-          }
-        }
-      }
-      
-      return res.status(response.status).json({ error: "Failed to generate image", details: response.data });
-
-    } catch (err: any) {
-      console.error("Seeddream API Error:", err);
-      res.status(500).json({ error: err.message || "Internal server error" });
+  function atlasSizeForAspectRatio(ar?: string): string {
+    // ค่า size ที่รองรับ (ตรวจสอบจาก model schema ของ seedream-v5.0-lite แล้ว)
+    switch (ar) {
+      case '16:9': return '2848*1600';
+      case '4:3': return '2304*1728';
+      case '3:4': return '1728*2304';
+      case '9:16': return '1600*2848';
+      default: return '2048*2048'; // 1:1
     }
-  });
+  }
+
+  async function generateImageWithAtlasCloud(prompt: string, ar?: string): Promise<string> {
+    const atlasKey = process.env.ATLASCLOUD_API_KEY;
+    if (!atlasKey) {
+      throw new Error("ATLASCLOUD_API_KEY not configured in server (.env.local)");
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${atlasKey}`
+    };
+
+    // Step 1: ส่ง task สร้างรูป
+    const submitResp = await fetch(`${ATLAS_BASE_URL}/model/generateImage`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: ATLAS_IMAGE_MODEL,
+        prompt: prompt.substring(0, 4000),
+        size: atlasSizeForAspectRatio(ar),
+        output_format: 'jpeg'
+      }),
+      signal: AbortSignal.timeout(60000)
+    });
+
+    const submitText = await submitResp.text();
+    let submitData: any;
+    try { submitData = JSON.parse(submitText); } catch { throw new Error(`Atlas Cloud submit non-JSON (${submitResp.status}): ${submitText.substring(0, 200)}`); }
+    if (!submitResp.ok || !submitData?.data?.id) {
+      throw new Error(`Atlas Cloud submit failed (${submitResp.status}): ${submitData?.message || submitData?.error || submitText.substring(0, 200)}`);
+    }
+    const predictionId = submitData.data.id;
+    console.log(`[Atlas Cloud] Image task submitted: ${predictionId}`);
+
+    // Step 2: poll ผลลัพธ์ (สร้างรูปใช้เวลา ~10-30 วินาที)
+    for (let i = 0; i < 100; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      const pollResp = await fetch(`${ATLAS_BASE_URL}/model/prediction/${predictionId}`, { headers });
+      if (!pollResp.ok) {
+        throw new Error(`Atlas Cloud poll failed (${pollResp.status})`);
+      }
+      const result = (await pollResp.json()).data;
+      const status = result?.status;
+
+      if (status === 'completed' || status === 'succeeded') {
+        const outputs = result.outputs ?? (Array.isArray(result.output) ? result.output : result.output ? [result.output] : []);
+        const imageUrl = outputs?.[0];
+        if (!imageUrl) throw new Error("Atlas Cloud completed but no image output: " + JSON.stringify(result).substring(0, 300));
+        console.log(`[Atlas Cloud] Image ready: ${imageUrl}`);
+
+        // Step 3: ดาวน์โหลดรูปแปลงเป็น base64 ส่งกลับแบบเดียวกับที่ frontend คาดหวัง
+        const fetchImg = await fetch(imageUrl);
+        if (!fetchImg.ok) throw new Error(`Failed to download generated image (${fetchImg.status})`);
+        const imgBuf = await fetchImg.arrayBuffer();
+        return Buffer.from(imgBuf).toString('base64');
+      }
+
+      if (status === 'failed') {
+        throw new Error(`Atlas Cloud generation failed: ${result?.error || 'Unknown error'}`);
+      }
+    }
+    throw new Error("Atlas Cloud image generation timed out (5 min)");
+  }
 
   // API proxy route using standard Gemini API
   app.post("/api/proxy/completions", async (req, res) => {
@@ -233,118 +255,11 @@ export async function createApp() {
       let apiKey = clientApiKey;
       let globalConfig: GlobalAISettings | null = null;
 
-      if (useGlobal) {
-        globalConfig = await getGlobalAISettings();
-        if (!globalConfig) {
-          return res.status(500).json({ error: "ไม่มีการตั้งค่า API Key ของระบบ — กรุณาแจ้ง Admin ตั้งค่า AI" });
-        }
-        // ตรวจจับประเภท request จาก marker
-        const isImageRequest = model === '__GLOBAL_IMAGE__';
-        if (isImageRequest) {
-          apiKey = globalConfig.image_api_key || '';
-          model = globalConfig.image_api_model || undefined;
-          config = config || {};
-          config.baseUrl = globalConfig.image_api_base_url || undefined;
-        } else {
-          // text request (model === '__GLOBAL_TEXT__' หรือค่าอื่นๆ)
-          apiKey = globalConfig.text_api_key || '';
-          model = globalConfig.text_api_model || undefined;
-          config = config || {};
-          config.baseUrl = globalConfig.text_api_base_url || undefined;
-        }
-        if (!apiKey) {
-          return res.status(500).json({ error: isImageRequest ? "ไม่มี Image API Key ในระบบ" : "ไม่มี Text API Key ในระบบ" });
-        }
-        console.log(`[Server] GLOBAL ${isImageRequest ? 'IMAGE' : 'TEXT'} → model: ${model}, baseUrl: ${config.baseUrl}`);
-      } else if (!apiKey) {
-        apiKey = process.env.GEMINI_API_KEY;
-      }
-
-      if (!apiKey) {
-        return res.status(500).json({ error: "Missing API Key" });
-      }
-      
-      const isImageModel = model && ['dall-e', 'flux', 'midjourney', 'sdxl', 'glm-image', 'cogview', 'gpt-image', 'seedream'].some(m => model.toLowerCase().includes(m));
-      const hasCustomBaseUrl = config && config.baseUrl && config.baseUrl.trim() !== '';
-      const isZAIModel = model && (model.toLowerCase().startsWith("glm-") || model.toLowerCase().startsWith("cogview"));
-      const isSeedreamModel = model && model.toLowerCase().includes("seedream");
-      
-      // NOTE: เมื่อ useGlobal ค่า model/baseUrl/apiKey ถูก override จาก DB ทั้งหมดแล้วด้านบน
-      
-      // ---- IMAGE GENERATION (Seedream / OpenAI image) ----
-      if (isImageModel && (apiKey.startsWith("sk-") || apiKey.startsWith("ark-") || hasCustomBaseUrl || isZAIModel || isSeedreamModel)) {
+      // ---- IMAGE GENERATION (Atlas Cloud) ----
+      // request สร้างรูปใช้ marker '__GLOBAL_IMAGE__' — จัดการผ่าน Atlas Cloud ด้วย env ATLASCLOUD_API_KEY ทั้งหมด
+      if (model === '__GLOBAL_IMAGE__') {
         try {
-          let baseUrl = (config?.baseUrl && config.baseUrl !== 'undefined' && config.baseUrl.trim()) ? config.baseUrl.replace(/\/+$/, '').trim() : '';
-          if (!baseUrl) {
-             if (model && (model.toLowerCase().startsWith("glm-") || model.toLowerCase().startsWith("cogview"))) {
-                  baseUrl = "https://open.bigmodel.cn/api/paas/v4";
-             } else if (model && model.toLowerCase().includes("seedream")) {
-                  baseUrl = "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations";
-             } else {
-                  baseUrl = "https://api.openai.com/v1";
-             }
-          }
-          const endpoint = baseUrl.endsWith('/images/generations') ? baseUrl : `${baseUrl}/images/generations`;
-
-          console.log(`[Server] Image generation via: ${endpoint}, model: ${model}`);
-
-          let imgResponse;
-          try {
-            imgResponse = await fetch(endpoint, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${apiKey}`
-              },
-              body: JSON.stringify({
-                model: model,
-                prompt: contents.substring(0, 4000),
-                n: 1,
-                // Seedream 1K resolution — เล็กเพื่อ SEO (โหลดเร็ว, Core Web Vitals ดี)
-                // รองรับ 1K/2K/4K และ explicit pixel sizes 512-8192
-                size: (model && model.toLowerCase().includes('seedream'))
-                  ? (config?.aspectRatio === '16:9' ? '1280x720'
-                    : config?.aspectRatio === '4:3' ? '1152x864'
-                    : config?.aspectRatio === '3:4' ? '864x1152'
-                    : config?.aspectRatio === '9:16' ? '720x1280'
-                    : '1024x1024')
-                  : (config?.aspectRatio === '16:9' ? '1024x768' : '1024x1024'),
-                watermark: false
-              }),
-              signal: AbortSignal.timeout(180000)
-            });
-          } catch (fetchErr: any) {
-            if (fetchErr.name === 'TimeoutError' || fetchErr.name === 'AbortError') {
-              return res.status(500).json({ error: `Seedream API หมดเวลา (Timeout 180s) - กรุณาลองใหม่` });
-            }
-            return res.status(500).json({ error: `เชื่อมต่อ Seedream ไม่ได้: ${fetchErr.message}` });
-          }
-          
-          let data;
-          const respText = await imgResponse.text();
-          try {
-             data = JSON.parse(respText);
-          } catch(e) {
-             return res.status(500).json({ error: `Non-JSON image response (${imgResponse.status}): ${respText.substring(0, 200)}` });
-          }
-
-          if (!imgResponse.ok) {
-            const errMsg = data.error?.message || data.error || JSON.stringify(data);
-            console.error(`[Server] Seedream API error (${imgResponse.status}):`, errMsg);
-            return res.status(imgResponse.status).json({ error: errMsg });
-          }
-          
-          let base64Image = "";
-          if (data.data && data.data[0] && data.data[0].b64_json) {
-              base64Image = data.data[0].b64_json;
-          } else if (data.data && data.data[0] && data.data[0].url) {
-              const fetchImg = await fetch(data.data[0].url);
-              const imgBuf = await fetchImg.arrayBuffer();
-              base64Image = Buffer.from(imgBuf).toString('base64');
-          } else {
-              return res.status(500).json({ error: "No image data returned from Seedream: " + JSON.stringify(data) });
-          }
-          
+          const base64Image = await generateImageWithAtlasCloud(contents, config?.aspectRatio);
           return res.json({
             candidates: [
               {
@@ -353,7 +268,7 @@ export async function createApp() {
                     {
                       inlineData: {
                         data: base64Image,
-                        mimeType: "image/png"
+                        mimeType: "image/jpeg"
                       }
                     }
                   ]
@@ -362,11 +277,34 @@ export async function createApp() {
             ]
           });
         } catch (e: any) {
-           return res.status(500).json({ error: e.message || "Unknown image proxy error" });
+          console.error('[Server] Atlas Cloud image error:', e.message);
+          return res.status(500).json({ error: e.message || "Unknown image generation error" });
         }
       }
 
-      // (image request ถูกจัดการที่ block ด้านบนแล้ว — ถึงตรงนี้คือ text request แน่นอน)
+      if (useGlobal) {
+        globalConfig = await getGlobalAISettings();
+        if (!globalConfig) {
+          return res.status(500).json({ error: "ไม่มีการตั้งค่า API Key ของระบบ — กรุณาแจ้ง Admin ตั้งค่า AI" });
+        }
+        // text request (model === '__GLOBAL_TEXT__' หรือค่าอื่นๆ)
+        apiKey = globalConfig.text_api_key || '';
+        model = globalConfig.text_api_model || undefined;
+        config = config || {};
+        config.baseUrl = globalConfig.text_api_base_url || undefined;
+        if (!apiKey) {
+          return res.status(500).json({ error: "ไม่มี Text API Key ในระบบ" });
+        }
+        console.log(`[Server] GLOBAL TEXT → model: ${model}, baseUrl: ${config.baseUrl}`);
+      } else if (!apiKey) {
+        apiKey = process.env.GEMINI_API_KEY;
+      }
+
+      if (!apiKey) {
+        return res.status(500).json({ error: "Missing API Key" });
+      }
+      
+      const hasCustomBaseUrl = config && config.baseUrl && config.baseUrl.trim() !== '';
 
       // ---- TEXT GENERATION (ByteDance Ark / Z.ai / Gemini) ----
       const isArkKey = apiKey.startsWith("ark-");
@@ -613,9 +551,6 @@ export async function createApp() {
     text_api_key: string | null;
     text_api_model: string | null;
     text_api_base_url: string | null;
-    image_api_key: string | null;
-    image_api_model: string | null;
-    image_api_base_url: string | null;
     updated_at?: string | null;
   };
   async function getGlobalAISettings(): Promise<GlobalAISettings | null> {
@@ -629,7 +564,6 @@ export async function createApp() {
         textKey: maskForLog(data.text_api_key),
         textModel: data.text_api_model,
         textBaseUrl: data.text_api_base_url,
-        imageKey: maskForLog(data.image_api_key),
       });
       
       return data;
@@ -790,10 +724,6 @@ export async function createApp() {
         text_api_key_set: !!settings.text_api_key,
         text_api_model: settings.text_api_model || '',
         text_api_base_url: settings.text_api_base_url || '',
-        image_api_key: mask(settings.image_api_key),
-        image_api_key_set: !!settings.image_api_key,
-        image_api_model: settings.image_api_model || '',
-        image_api_base_url: settings.image_api_base_url || '',
         updated_at: settings.updated_at,
       });
     } catch (e: any) {
@@ -806,8 +736,7 @@ export async function createApp() {
     try {
       if (!supabaseAdmin) return res.status(500).json({ error: 'DB not configured' });
       const {
-        text_api_key, text_api_model, text_api_base_url,
-        image_api_key, image_api_model, image_api_base_url
+        text_api_key, text_api_model, text_api_base_url
       } = req.body;
 
       // Validation: ปฏิเสธค่า masked (มี '...') เพื่อป้องกันบันทึก key พัง
@@ -832,10 +761,8 @@ export async function createApp() {
       // อ่านค่าเดิมก่อน (กรณีที่ frontend ส่งค่าว่างมา = ไม่เปลี่ยน key)
       const current = await getGlobalAISettings();
       const newTextKey = isValidKey(text_api_key) ? text_api_key.trim() : (current?.text_api_key || null);
-      const newImageKey = isValidKey(image_api_key) ? image_api_key.trim() : (current?.image_api_key || null);
 
       const cleanTextBaseUrl = cleanBaseUrl(text_api_base_url);
-      const cleanImageBaseUrl = cleanBaseUrl(image_api_base_url);
 
       // Debug log (mask key ก่อน log)
       const maskForLog = (k: string | null) => k ? `${k.slice(0,6)}...${k.slice(-3)} (len=${k.length})` : 'NULL';
@@ -843,18 +770,12 @@ export async function createApp() {
         textKey: maskForLog(newTextKey),
         textModel: text_api_model,
         textBaseUrl: cleanTextBaseUrl,
-        imageKey: maskForLog(newImageKey),
-        imageModel: image_api_model,
-        imageBaseUrl: cleanImageBaseUrl,
       });
 
       const { error } = await supabaseAdmin.from('global_settings').update({
           text_api_key: newTextKey,
           text_api_model: text_api_model || null,
           text_api_base_url: cleanTextBaseUrl || null,
-          image_api_key: newImageKey,
-          image_api_model: image_api_model || null,
-          image_api_base_url: cleanImageBaseUrl || null,
           updated_at: new Date().toISOString()
       }).eq('id', 1);
 
@@ -873,11 +794,9 @@ export async function createApp() {
       res.json({
         hasTextKey: !!settings?.text_api_key,
         textModel: settings?.text_api_model || null,
-        hasImageKey: !!settings?.image_api_key,
-        imageModel: settings?.image_api_model || null,
       });
     } catch {
-      res.json({ hasTextKey: false, hasImageKey: false });
+      res.json({ hasTextKey: false });
     }
   });
 

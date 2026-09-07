@@ -512,8 +512,6 @@ export async function generateArticle(
     textApiModel?: string;
     textApiBaseUrl?: string;
     textApiPrompt?: string;
-    imageApiModel?: string;
-    imageApiBaseUrl?: string;
     imageApiPrompt?: string;
   },
   onChunk?: (partialText: string, stage: 'text' | 'image' | 'done') => void

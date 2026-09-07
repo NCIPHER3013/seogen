@@ -693,16 +693,11 @@ export default function CampaignSetup() {
   const [textApiModel, setTextApiModel] = usePersistentState('textApiModel', 'deepseek-v4-flash-260425');
   const [textApiBaseUrl, setTextApiBaseUrl] = usePersistentState('textApiBaseUrl', 'https://ark.ap-southeast.bytepluses.com/api/v3');
   const [textApiPrompt, setTextApiPrompt] = usePersistentState('textApiPrompt', '');
-  const [imageApiModel, setImageApiModel] = usePersistentState('imageApiModel', 'seedream-4-0-250828');
-  const [imageApiBaseUrl, setImageApiBaseUrl] = usePersistentState('imageApiBaseUrl', 'https://ark.ap-southeast.bytepluses.com/api/v3');
   const [imageApiPrompt, setImageApiPrompt] = usePersistentState('imageApiPrompt', '');
   const [customReplacements, setCustomReplacements] = usePersistentState('customReplacements', '');
 
   const [isTestingText, setIsTestingText] = useState(false);
   const [testTextStatus, setTestTextStatus] = useState<{success: boolean, message: string} | null>(null);
-  
-  const [isTestingImage, setIsTestingImage] = useState(false);
-  const [testImageStatus, setTestImageStatus] = useState<{success: boolean, message: string} | null>(null);
 
   useEffect(() => {
     // ล้าง API key เก่าที่ค้างใน localStorage (บังคับใช้ global settings จาก admin แล้ว)
@@ -754,12 +749,6 @@ export default function CampaignSetup() {
     }
     if (!textApiBaseUrl || textApiBaseUrl === 'https://open.bigmodel.cn/api/paas/v4' || textApiBaseUrl === 'https://api.z.ai/api/coding/paas/v4' || textApiBaseUrl.includes('SeoCipher') || textApiBaseUrl.includes('seocipher')) {
       setTextApiBaseUrl('https://ark.ap-southeast.bytepluses.com/api/v3');
-    }
-    if (!imageApiModel || imageApiModel === 'auto') {
-      setImageApiModel('seedream-4-0-250828');
-    }
-    if (!imageApiBaseUrl || imageApiBaseUrl.includes('/images/generations')) {
-      setImageApiBaseUrl('https://ark.ap-southeast.bytepluses.com/api/v3');
     }
   }, []);
 
@@ -813,54 +802,6 @@ export default function CampaignSetup() {
       setTestTextStatus({ success: false, message: 'เกิดข้อผิดพลาด: ' + (err.message || 'Unknown error') });
     } finally {
       setIsTestingText(false);
-    }
-  };
-
-  const testImageApi = async () => {
-    if (!customOpenAiApiKey) {
-      setTestImageStatus({ success: false, message: 'กรุณาใส่ API Key สำหรับ Image ก่อน' });
-      return;
-    }
-    setIsTestingImage(true);
-    setTestImageStatus(null);
-    try {
-      const imageRequestModel = imageApiModel === 'auto' ? 'gpt-image-2' : imageApiModel;
-      const response = await fetch('/api/gemini/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-api-key': customOpenAiApiKey.trim() },
-        body: JSON.stringify({
-          model: imageRequestModel, // testing image model
-          contents: 'A simple red apple on white background', // text means trigger image generation in our updated backend logic?
-          config: { 
-            baseUrl: imageApiBaseUrl,
-            aspectRatio: aspectRatio 
-          }
-        })
-      });
-      if (!response.ok) {
-        let errorMsg = 'API request failed';
-        try {
-          const errorText = await response.text();
-          try {
-            const errorData = JSON.parse(errorText);
-            errorMsg = typeof errorData.error === 'string' ? errorData.error : (errorData.error?.message || errorData.message || errorText);
-          } catch(e) {
-            errorMsg = errorText || 'API request failed';
-          }
-        } catch (e) {}
-        throw new Error(errorMsg);
-      }
-      const data = await response.json();
-      // It returns base64 or similar
-      if (data.candidates || data.data) {
-        setTestImageStatus({ success: true, message: 'เชื่อมต่อ Image API สำเร็จ!' });
-      } else {
-        throw new Error('Invalid response format');
-      }
-    } catch (err: any) {
-      setTestImageStatus({ success: false, message: 'เกิดข้อผิดพลาด: ' + (err.message || 'Unknown error') });
-    } finally {
-      setIsTestingImage(false);
     }
   };
 
@@ -926,14 +867,14 @@ export default function CampaignSetup() {
     language, tone, copywritingFramework, pov, lengthWords, audience,
     secondaryKeywords, coverToggle, inlineCount, aspectRatio, sitemaps,
     internalLinks, customApiKey, customOpenAiApiKey, textApiModel,
-    textApiBaseUrl, textApiPrompt, imageApiModel, imageApiBaseUrl, imageApiPrompt
+    textApiBaseUrl, textApiPrompt, imageApiPrompt
   });
   
   configRef.current = {
     language, tone, copywritingFramework, pov, lengthWords, audience,
     secondaryKeywords, coverToggle, inlineCount, aspectRatio, sitemaps,
     internalLinks, customApiKey, customOpenAiApiKey, textApiModel,
-    textApiBaseUrl, textApiPrompt, imageApiModel, imageApiBaseUrl, imageApiPrompt
+    textApiBaseUrl, textApiPrompt, imageApiPrompt
   };
 
   const processItem = React.useCallback((input: ArticleItem) => {
@@ -984,8 +925,6 @@ export default function CampaignSetup() {
           textApiModel: cfg.textApiModel,
           textApiBaseUrl: cfg.textApiBaseUrl,
           textApiPrompt: cfg.textApiPrompt,
-          imageApiModel: cfg.imageApiModel,
-          imageApiBaseUrl: cfg.imageApiBaseUrl,
           imageApiPrompt: cfg.imageApiPrompt
         };
 

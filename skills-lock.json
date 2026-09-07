@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "atlas-cloud": {
+      "source": "AtlasCloudAI/atlas-cloud-skills",
+      "sourceType": "github",
+      "skillPath": "atlas-cloud/SKILL.md",
+      "computedHash": "1fde167e9e608dadff666c260ad1c27c3877602a799e96c8543eedae306d3d40"
+    },
+    "seedance-2-5-skill": {
+      "source": "AtlasCloudAI/atlas-cloud-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seedance-2-5-skill/SKILL.md",
+      "computedHash": "0f61e2d52fea313ad0bc2906912056f0e2fc75d47dc06acefed7e18fb882252a"
+    },
+    "universal-video-prompt-skill": {
+      "source": "AtlasCloudAI/atlas-cloud-skills",
+      "sourceType": "github",
+      "skillPath": "skills/universal-video-prompt-skill/SKILL.md",
+      "computedHash": "2fab77c3484fcc8499918b880e6c5e50263b90898462ff2a319c49b712eff069"
+    }
+  }
+}

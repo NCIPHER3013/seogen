@@ -56,15 +56,10 @@ export default function AdminPanel() {
     text_api_key_set: false,
     text_api_model: '',
     text_api_base_url: '',
-    image_api_key_masked: '',
-    image_api_key_set: false,
-    image_api_model: '',
-    image_api_base_url: '',
   });
   // aiInput: เก็บเฉพาะค่าที่ผู้ใช้กรอกใน input (key ใหม่เท่านั้น ไม่ใช่ masked)
   const [aiInput, setAiInput] = useState({
     text_api_key: '',
-    image_api_key: '',
   });
   const [savingAi, setSavingAi] = useState(false);
   const [aiSavedMsg, setAiSavedMsg] = useState('');
@@ -98,10 +93,6 @@ export default function AdminPanel() {
           text_api_key_set: !!data.text_api_key_set,
           text_api_model: data.text_api_model || '',
           text_api_base_url: data.text_api_base_url || '',
-          image_api_key_masked: data.image_api_key || '',
-          image_api_key_set: !!data.image_api_key_set,
-          image_api_model: data.image_api_model || '',
-          image_api_base_url: data.image_api_base_url || '',
         });
       }
     } catch (e) {
@@ -121,15 +112,12 @@ export default function AdminPanel() {
           text_api_key: aiInput.text_api_key,
           text_api_model: aiSettings.text_api_model,
           text_api_base_url: aiSettings.text_api_base_url,
-          image_api_key: aiInput.image_api_key,
-          image_api_model: aiSettings.image_api_model,
-          image_api_base_url: aiSettings.image_api_base_url,
         }),
       });
       if (res.ok) {
         setAiSavedMsg('บันทึกการตั้งค่าเรียบร้อย — มีผลต่อผู้ใช้ทุกคนทันที');
         // เคลียร์ช่อง key input หลังบันทึก แล้วโหลดค่า masked ใหม่มาแสดง badge
-        setAiInput({ text_api_key: '', image_api_key: '' });
+        setAiInput({ text_api_key: '' });
         await loadAiSettings();
         setTimeout(() => setAiSavedMsg(''), 4000);
       } else {
@@ -170,7 +158,7 @@ export default function AdminPanel() {
       const settingsRes = await fetch('/api/admin/settings');
       if (settingsRes.ok) {
         const s = await settingsRes.json();
-        if (s.text_api_key_set || s.image_api_key_set) {
+        if (s.text_api_key_set) {
           // มีการตั้งค่าแล้ว — แสดง provider ที่ใช้
           const provider = s.text_api_base_url?.includes('bytepluses') ? 'ByteDance Ark'
             : s.text_api_base_url?.includes('z.ai') ? 'Z.ai'
@@ -576,54 +564,7 @@ export default function AdminPanel() {
                   </CardContent>
                 </Card>
 
-                {/* Image API Settings */}
-                <Card className="shadow-lg shadow-slate-200/50 border-slate-100 rounded-2xl">
-                  <CardHeader className="bg-slate-50/50 border-b border-slate-100">
-                    <CardTitle className="text-lg text-slate-900 flex items-center gap-2">
-                      <ImageIcon className="w-5 h-5 text-rose-500" />
-                      Image API (สร้างภาพ)
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-6 space-y-4">
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium">
-                        API Key
-                        {aiSettings.image_api_key_set && (
-                          <Badge variant="outline" className="ml-2 text-emerald-600 border-emerald-200 bg-emerald-50 text-xs">
-                            ตั้งค่าแล้ว: {aiSettings.image_api_key_masked}
-                          </Badge>
-                        )}
-                      </Label>
-                      <Input
-                        type="password"
-                        value={aiInput.image_api_key}
-                        onChange={(e) => setAiInput(prev => ({ ...prev, image_api_key: e.target.value }))}
-                        placeholder={aiSettings.image_api_key_set ? 'ใส่ key ใหม่เพื่อเปลี่ยน (เว้นว่าง = คงเดิม)' : 'กรอก API Key เช่น ark-xxxxx'}
-                        className="h-11 font-mono text-sm"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium">Model</Label>
-                      <Input
-                        type="text"
-                        value={aiSettings.image_api_model}
-                        onChange={(e) => setAiSettings(prev => ({ ...prev, image_api_model: e.target.value }))}
-                        placeholder="seedream-4-0-250828"
-                        className="h-11 font-mono text-sm"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium">Base URL</Label>
-                      <Input
-                        type="text"
-                        value={aiSettings.image_api_base_url}
-                        onChange={(e) => setAiSettings(prev => ({ ...prev, image_api_base_url: e.target.value }))}
-                        placeholder="https://ark.ap-southeast.bytepluses.com/api/v3"
-                        className="h-11 font-mono text-sm"
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
+                {/* Image generation ใช้งานผ่าน Atlas Cloud — ตั้งค่า ATLASCLOUD_API_KEY ที่ .env.local ของ server */}
 
                 {/* Save button */}
                 <div className="flex items-center gap-4">
