@@ -7,6 +7,7 @@ import express from "express";
 import cors from "cors";
 import path from "path";
 import https from "https";
+import sharp from "sharp";
 import { createClient } from "@supabase/supabase-js";
 
 export async function createApp() {
@@ -52,83 +53,94 @@ export async function createApp() {
     });
   }
 
-  // Atlas Cloud Image Generation — สร้างรูปผ่าน Atlas Cloud API (submit task → poll result)
-  // ใช้ key จาก env ATLASCLOUD_API_KEY
-  const ATLAS_BASE_URL = 'https://api.atlascloud.ai/api/v1';
-  const ATLAS_IMAGE_MODEL = 'bytedance/seedream-v5.0-lite';
+  // LLM Gateway Image Generation — สร้างรูปผ่าน LLM Gateway (OpenAI-compatible, synchronous ยิงครั้งเดียว)
+  // ใช้ key จาก env LLM_GATEWAY_API_KEY
+  const LLM_GATEWAY_BASE_URL = process.env.LLM_GATEWAY_BASE_URL || 'https://api.llmgateway.io/v1';
+  const LLM_GATEWAY_IMAGE_MODEL = process.env.LLM_GATEWAY_IMAGE_MODEL || 'seedream-5-0-flash';
 
-  function atlasSizeForAspectRatio(ar?: string): string {
-    // ค่า size ที่รองรับ (ตรวจสอบจาก model schema ของ seedream-v5.0-lite แล้ว)
+  function gatewaySizeForAspectRatio(ar?: string): string {
+    // seedream-5-0-lite/pro ต้องการขนาดขั้นต่ำ 3,686,400 px → ใช้ชุด size ใหญ่, model อื่น (เช่น flash) ใช้ 2K
+    const isHighResModel = /lite|pro/.test(LLM_GATEWAY_IMAGE_MODEL);
+    if (isHighResModel) {
+      switch (ar) {
+        case '16:9': return '2848x1600';
+        case '4:3': return '2304x1728';
+        case '3:4': return '1728x2304';
+        case '9:16': return '1600x2848';
+        default: return '2048x2048'; // 1:1
+      }
+    }
     switch (ar) {
-      case '16:9': return '2848*1600';
-      case '4:3': return '2304*1728';
-      case '3:4': return '1728*2304';
-      case '9:16': return '1600*2848';
-      default: return '2048*2048'; // 1:1
+      case '16:9': return '2048x1152';
+      case '4:3': return '2048x1536';
+      case '3:4': return '1536x2048';
+      case '9:16': return '1152x2048';
+      default: return '2048x2048'; // 1:1
     }
   }
 
-  async function generateImageWithAtlasCloud(prompt: string, ar?: string): Promise<string> {
-    const atlasKey = process.env.ATLASCLOUD_API_KEY;
-    if (!atlasKey) {
-      throw new Error("ATLASCLOUD_API_KEY not configured in server (.env.local)");
+  // ตัดลายน้ำ "AI生成" ของ Seedream ที่ LLM Gateway ฝังมุมขวาล่างเสมอ (ส่ง watermark:false ให้ gateway แล้วถูกตัดทิ้ง)
+  // จากการวัดจริง 3 ขนาด (2848x1600 / 2048x2048 / 1600x2848): ลายน้ำสเกลตามด้านสั้นของภาพ
+  // กินความสูง ~6.0% + ห่างขอบล่าง ~3.6% = 9.63% ของด้านสั้น → ตัดขอบล่าง 10.5% ของด้านสั้น (มี margin)
+  async function cropWatermarkBottom(buf: Buffer): Promise<Buffer> {
+    const meta = await sharp(buf).metadata();
+    const W = meta.width ?? 0;
+    const H = meta.height ?? 0;
+    if (!W || !H) return buf;
+    const cropPx = Math.ceil(Math.min(W, H) * 0.105);
+    if (H - cropPx < 256) return buf; // กันภาพเล็กผิดปกติ
+    return sharp(buf)
+      .extract({ left: 0, top: 0, width: W, height: H - cropPx })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+  }
+
+  async function generateImageWithLLMGateway(prompt: string, ar?: string): Promise<string> {
+    const gatewayKey = process.env.LLM_GATEWAY_API_KEY;
+    if (!gatewayKey) {
+      throw new Error("LLM_GATEWAY_API_KEY not configured in server (.env.local)");
     }
 
-    const headers = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${atlasKey}`
-    };
+    // บังคับ: ห้ามมีตัวอักษร/ข้อความ/ตัวเลข/ลายน้ำในภาพ (เสริมจาก instruction ที่ frontend ส่งมา)
+    const finalPrompt = `${prompt}. Absolutely no text, no words, no letters, no numbers, no watermark in the image.`;
 
-    // Step 1: ส่ง task สร้างรูป
-    const submitResp = await fetch(`${ATLAS_BASE_URL}/model/generateImage`, {
+    const resp = await fetch(`${LLM_GATEWAY_BASE_URL}/images/generations`, {
       method: 'POST',
-      headers,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${gatewayKey}`
+      },
       body: JSON.stringify({
-        model: ATLAS_IMAGE_MODEL,
-        prompt: prompt.substring(0, 4000),
-        size: atlasSizeForAspectRatio(ar),
-        output_format: 'jpeg'
+        model: LLM_GATEWAY_IMAGE_MODEL,
+        prompt: finalPrompt.substring(0, 8000),
+        n: 1,
+        size: gatewaySizeForAspectRatio(ar)
       }),
-      signal: AbortSignal.timeout(60000)
+      signal: AbortSignal.timeout(180000)
     });
 
-    const submitText = await submitResp.text();
-    let submitData: any;
-    try { submitData = JSON.parse(submitText); } catch { throw new Error(`Atlas Cloud submit non-JSON (${submitResp.status}): ${submitText.substring(0, 200)}`); }
-    if (!submitResp.ok || !submitData?.data?.id) {
-      throw new Error(`Atlas Cloud submit failed (${submitResp.status}): ${submitData?.message || submitData?.error || submitText.substring(0, 200)}`);
+    const respText = await resp.text();
+    let data: any;
+    try { data = JSON.parse(respText); } catch { throw new Error(`LLM Gateway non-JSON response (${resp.status}): ${respText.substring(0, 200)}`); }
+
+    if (!resp.ok) {
+      const errMsg = data?.error?.message || data?.error || respText.substring(0, 300);
+      console.error(`[LLM Gateway] Image API error (${resp.status}):`, errMsg);
+      throw new Error(`LLM Gateway image generation failed (${resp.status}): ${typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg)}`);
     }
-    const predictionId = submitData.data.id;
-    console.log(`[Atlas Cloud] Image task submitted: ${predictionId}`);
 
-    // Step 2: poll ผลลัพธ์ (สร้างรูปใช้เวลา ~10-30 วินาที)
-    for (let i = 0; i < 100; i++) {
-      await new Promise(r => setTimeout(r, 3000));
-      const pollResp = await fetch(`${ATLAS_BASE_URL}/model/prediction/${predictionId}`, { headers });
-      if (!pollResp.ok) {
-        throw new Error(`Atlas Cloud poll failed (${pollResp.status})`);
-      }
-      const result = (await pollResp.json()).data;
-      const status = result?.status;
-
-      if (status === 'completed' || status === 'succeeded') {
-        const outputs = result.outputs ?? (Array.isArray(result.output) ? result.output : result.output ? [result.output] : []);
-        const imageUrl = outputs?.[0];
-        if (!imageUrl) throw new Error("Atlas Cloud completed but no image output: " + JSON.stringify(result).substring(0, 300));
-        console.log(`[Atlas Cloud] Image ready: ${imageUrl}`);
-
-        // Step 3: ดาวน์โหลดรูปแปลงเป็น base64 ส่งกลับแบบเดียวกับที่ frontend คาดหวัง
-        const fetchImg = await fetch(imageUrl);
-        if (!fetchImg.ok) throw new Error(`Failed to download generated image (${fetchImg.status})`);
-        const imgBuf = await fetchImg.arrayBuffer();
-        return Buffer.from(imgBuf).toString('base64');
-      }
-
-      if (status === 'failed') {
-        throw new Error(`Atlas Cloud generation failed: ${result?.error || 'Unknown error'}`);
-      }
+    const base64Image = data?.data?.[0]?.b64_json;
+    if (!base64Image) {
+      // content filter บล็อก → data กลับมาเป็น array ว่าง
+      throw new Error("LLM Gateway returned no image data (อาจถูก content filter บล็อก กรุณาลองแก้ prompt)");
     }
-    throw new Error("Atlas Cloud image generation timed out (5 min)");
+
+    const cost = data?.usage?.cost;
+    // ตัดลายน้ำมุมขวาล่างที่ gateway ฝังมาก่อนคืนค่า
+    const origBuf = Buffer.from(base64Image, 'base64');
+    const cropped = await cropWatermarkBottom(origBuf);
+    console.log(`[LLM Gateway] Image generated (model: ${LLM_GATEWAY_IMAGE_MODEL}, cost: $${cost ?? '?'}, watermark-cropped ${origBuf.length - cropped.length} bytes)`);
+    return cropped.toString('base64');
   }
 
   // API proxy route using standard Gemini API
@@ -255,11 +267,11 @@ export async function createApp() {
       let apiKey = clientApiKey;
       let globalConfig: GlobalAISettings | null = null;
 
-      // ---- IMAGE GENERATION (Atlas Cloud) ----
-      // request สร้างรูปใช้ marker '__GLOBAL_IMAGE__' — จัดการผ่าน Atlas Cloud ด้วย env ATLASCLOUD_API_KEY ทั้งหมด
+      // ---- IMAGE GENERATION (LLM Gateway) ----
+      // request สร้างรูปใช้ marker '__GLOBAL_IMAGE__' — จัดการผ่าน LLM Gateway ด้วย env LLM_GATEWAY_API_KEY ทั้งหมด
       if (model === '__GLOBAL_IMAGE__') {
         try {
-          const base64Image = await generateImageWithAtlasCloud(contents, config?.aspectRatio);
+          const base64Image = await generateImageWithLLMGateway(contents, config?.aspectRatio);
           return res.json({
             candidates: [
               {
@@ -277,7 +289,7 @@ export async function createApp() {
             ]
           });
         } catch (e: any) {
-          console.error('[Server] Atlas Cloud image error:', e.message);
+          console.error('[Server] LLM Gateway image error:', e.message);
           return res.status(500).json({ error: e.message || "Unknown image generation error" });
         }
       }

@@ -564,7 +564,7 @@ export default function AdminPanel() {
                   </CardContent>
                 </Card>
 
-                {/* Image generation ใช้งานผ่าน Atlas Cloud — ตั้งค่า ATLASCLOUD_API_KEY ที่ .env.local ของ server */}
+                {/* Image generation ใช้งานผ่าน LLM Gateway — ตั้งค่า LLM_GATEWAY_API_KEY ที่ .env.local ของ server */}
 
                 {/* Save button */}
                 <div className="flex items-center gap-4">
