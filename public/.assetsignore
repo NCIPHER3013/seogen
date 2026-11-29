@@ -1,0 +1,3 @@
+# ไม่ให้อัปโหลดโค้ด server ของฝั่ง Node เป็นไฟล์สาธารณะ
+server.cjs
+server.cjs.map

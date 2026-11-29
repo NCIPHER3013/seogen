@@ -10,6 +10,9 @@
     "dev": "tsx watch server.ts",
     "start": "node dist/server.cjs",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build:web": "vite build",
+    "cf:dev": "npm run build:web && wrangler dev",
+    "deploy": "npm run build:web && wrangler deploy",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
@@ -59,6 +62,15 @@
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "wrangler": "^4.169.1"
+  },
+  "overrides": {
+    "body-parser@1": {
+      "iconv-lite": "0.6.3"
+    },
+    "raw-body@2": {
+      "iconv-lite": "0.6.3"
+    }
   }
 }
