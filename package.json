@@ -27,6 +27,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cors": "^2.8.6",
+    "docx": "^9.16.2",
     "dotenv": "^17.2.3",
     "express": "^4.22.1",
     "localforage": "^1.10.0",

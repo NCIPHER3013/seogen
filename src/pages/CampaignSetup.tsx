@@ -6,7 +6,7 @@ import {
   Search, PlaySquare, Video, SearchCode, Edit3, Trash2, Loader2,
   AlignLeft, List, BookOpen, Type, Layout, ExternalLink,
   MoreHorizontal, Eye, Send, Newspaper, Youtube, Menu,
-  Users, BarChart3, UploadCloud, CheckCircle2, Hash
+  Users, BarChart3, UploadCloud, CheckCircle2, Hash, RefreshCw, Download
 } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +26,8 @@ import { supabase } from '@/lib/supabase';
 import AppLayout from '@/components/AppLayout';
 import { generateArticle } from '@/services/ai';
 import { saveArticle, fetchUserArticles } from '@/lib/articles';
+import { saveGenSnapshot, getGenSnapshot } from '@/lib/genSnapshots';
+import { exportArticleToWord } from '@/lib/exportWord';
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -877,6 +879,48 @@ export default function CampaignSetup() {
     textApiBaseUrl, textApiPrompt, imageApiPrompt
   };
 
+  // รวมค่าตั้งค่าหลักของแคมเปญ + ค่า override รายบทความ เป็น config ที่ใช้เจนจริง
+  const buildActiveConfig = (input: ArticleItem, cfg: typeof configRef.current) => ({
+        language: input.overrides?.language || cfg.language,
+        tone: input.overrides?.tone || cfg.tone,
+        copywritingFramework: input.overrides?.copywritingFramework || cfg.copywritingFramework,
+        pov: input.overrides?.pov || cfg.pov,
+        lengthWords: input.overrides?.lengthWords || cfg.lengthWords[0],
+        audience: input.overrides?.audience || cfg.audience,
+        secondaryKeywords: input.overrides?.secondaryKeywords || cfg.secondaryKeywords,
+        coverToggle: input.overrides?.coverToggle !== undefined ? input.overrides.coverToggle : cfg.coverToggle,
+        inlineCount: input.overrides?.inlineCount !== undefined ? input.overrides.inlineCount : cfg.inlineCount[0],
+        aspectRatio: input.overrides?.aspectRatio || cfg.aspectRatio,
+        outline: input.overrides?.outline,
+        sitemaps: input.overrides?.sitemaps || cfg.sitemaps,
+        includeLinks: input.overrides?.includeLinks,
+        includeSources: input.overrides?.includeSources,
+        excludeSources: input.overrides?.excludeSources,
+        targetCountry: input.overrides?.targetCountry,
+        formality: input.overrides?.formality,
+        formattingBold: input.overrides?.formattingBold,
+        formattingItalics: input.overrides?.formattingItalics,
+        formattingTables: input.overrides?.formattingTables,
+        formattingQuotes: input.overrides?.formattingQuotes,
+        formattingLists: input.overrides?.formattingLists,
+        headingCase: input.overrides?.headingCase,
+        knowledgeMode: input.overrides?.knowledgeMode,
+        cta: input.overrides?.cta,
+        keyTakeaways: input.overrides?.keyTakeaways,
+        conclusion: input.overrides?.conclusion,
+        faqs: input.overrides?.faqs,
+        articleSize: input.overrides?.articleSize,
+        linksPerH2: input.overrides?.linksPerH2,
+        autoExternalLinks: input.overrides?.autoExternalLinks,
+        autoYoutube: input.overrides?.autoYoutube,
+        customApiKey: cfg.customApiKey,
+        customOpenAiApiKey: cfg.customOpenAiApiKey,
+        textApiModel: cfg.textApiModel,
+        textApiBaseUrl: cfg.textApiBaseUrl,
+        textApiPrompt: cfg.textApiPrompt,
+        imageApiPrompt: cfg.imageApiPrompt
+  });
+
   const processItem = React.useCallback((input: ArticleItem) => {
     if (activeWorkersRef.current.has(input.id)) return;
     updateActiveWorkers(true, input.id);
@@ -887,46 +931,7 @@ export default function CampaignSetup() {
       try {
         const cfg = configRef.current;
         // Merge global configuration with row-specific overrides
-        const activeConfig = {
-          language: input.overrides?.language || cfg.language,
-          tone: input.overrides?.tone || cfg.tone,
-          copywritingFramework: input.overrides?.copywritingFramework || cfg.copywritingFramework,
-          pov: input.overrides?.pov || cfg.pov,
-          lengthWords: input.overrides?.lengthWords || cfg.lengthWords[0],
-          audience: input.overrides?.audience || cfg.audience,
-          secondaryKeywords: input.overrides?.secondaryKeywords || cfg.secondaryKeywords,
-          coverToggle: input.overrides?.coverToggle !== undefined ? input.overrides.coverToggle : cfg.coverToggle,
-          inlineCount: input.overrides?.inlineCount !== undefined ? input.overrides.inlineCount : cfg.inlineCount[0],
-          aspectRatio: input.overrides?.aspectRatio || cfg.aspectRatio,
-          outline: input.overrides?.outline,
-          sitemaps: input.overrides?.sitemaps || cfg.sitemaps,
-          includeLinks: input.overrides?.includeLinks,
-          includeSources: input.overrides?.includeSources,
-          excludeSources: input.overrides?.excludeSources,
-          targetCountry: input.overrides?.targetCountry,
-          formality: input.overrides?.formality,
-          formattingBold: input.overrides?.formattingBold,
-          formattingItalics: input.overrides?.formattingItalics,
-          formattingTables: input.overrides?.formattingTables,
-          formattingQuotes: input.overrides?.formattingQuotes,
-          formattingLists: input.overrides?.formattingLists,
-          headingCase: input.overrides?.headingCase,
-          knowledgeMode: input.overrides?.knowledgeMode,
-          cta: input.overrides?.cta,
-          keyTakeaways: input.overrides?.keyTakeaways,
-          conclusion: input.overrides?.conclusion,
-          faqs: input.overrides?.faqs,
-          articleSize: input.overrides?.articleSize,
-          linksPerH2: input.overrides?.linksPerH2,
-          autoExternalLinks: input.overrides?.autoExternalLinks,
-          autoYoutube: input.overrides?.autoYoutube,
-          customApiKey: cfg.customApiKey,
-          customOpenAiApiKey: cfg.customOpenAiApiKey,
-          textApiModel: cfg.textApiModel,
-          textApiBaseUrl: cfg.textApiBaseUrl,
-          textApiPrompt: cfg.textApiPrompt,
-          imageApiPrompt: cfg.imageApiPrompt
-        };
+        const activeConfig = buildActiveConfig(input, cfg);
 
         const tempArticleId = `temp_${input.id}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
         const placeholderArticle = {
@@ -1017,6 +1022,9 @@ export default function CampaignSetup() {
           console.error('[Worker] Failed to save to Supabase', dbErr);
         }
 
+        // จำค่าตั้งค่าที่ใช้เจนบทความนี้ไว้ เพื่อให้กด "เจนใหม่" ได้ด้วยค่าเดิม
+        saveGenSnapshot(newArticle.id, input.keyword, input.title || input.keyword, activeConfig);
+
         setGeneratedArticles(prev => {
           const filtered = prev.filter(a => a.id !== tempArticleId);
           return [newArticle, ...filtered];
@@ -1057,6 +1065,73 @@ export default function CampaignSetup() {
     const toStart = idleItems.slice(0, slotsAvailable);
     toStart.forEach(item => processItem(item));
   }, [generatingQueue, processItem]);
+
+  // ===== เจนบทความที่สร้างแล้วใหม่ (ใช้ค่าตั้งค่าเดิม) + Export Word =====
+  const [regeneratingIds, setRegeneratingIds] = useState<string[]>([]);
+  const [exportingId, setExportingId] = useState<string | null>(null);
+
+  const notify = (message: string, isError = false) => {
+    const toast = document.createElement('div');
+    toast.className = `fixed bottom-4 left-1/2 -translate-x-1/2 ${isError ? 'bg-red-600 text-white' : 'bg-white text-slate-900'} rounded-xl px-5 py-3 text-sm font-medium shadow-2xl z-[9999]`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), isError ? 6000 : 3500);
+  };
+
+  const regenerateArticle = async (article: { id: string; title: string; keyword: string; language: string }) => {
+    if (regeneratingIds.includes(article.id)) return;
+    const snap = getGenSnapshot(article.id);
+    const keyword = snap?.keyword || article.keyword || article.title;
+    const title = snap?.title || article.title;
+
+    const confirmText = snap
+      ? `เจนบทความ "${article.title}" ใหม่ด้วยค่าตั้งค่าเดิม?\nเนื้อหาเดิมจะถูกแทนที่ด้วยเนื้อหาใหม่`
+      : `บทความนี้ถูกสร้างก่อนเปิดระบบจำค่าตั้งค่า จึงจะใช้ "การตั้งค่าแคมเปญปัจจุบัน" เจนใหม่แทน\nเนื้อหาเดิมจะถูกแทนที่ ต้องการดำเนินการต่อหรือไม่?`;
+    if (!window.confirm(confirmText)) return;
+
+    const config: any = snap?.config
+      ? { ...snap.config }
+      : buildActiveConfig({ id: article.id, keyword, title } as unknown as ArticleItem, configRef.current);
+
+    setRegeneratingIds(prev => [...prev, article.id]);
+    notify(`เริ่มเจน "${title}" ใหม่ — ใช้เวลาสักครู่`);
+    try {
+      const content = await generateArticle(keyword, title, config);
+      if (!content || !content.trim()) throw new Error('AI ไม่ได้ส่งเนื้อหาบทความกลับมา');
+
+      let savedId = article.id;
+      let dbSaved = false;
+      try {
+        const saved = await saveArticle(title, content, 'Completed', article.id.startsWith('temp_') ? undefined : article.id, keyword, article.language);
+        if (saved) { savedId = saved.id; dbSaved = true; }
+      } catch (e) { console.error('[Regenerate] save failed', e); }
+
+      saveGenSnapshot(savedId, keyword, title, config);
+      const date = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: true });
+      setGeneratedArticles(prev => prev.map(a => a.id === article.id ? { ...a, id: savedId, content, date } : a));
+      setGeneratedArticle(prev => prev && prev.id === article.id ? { ...prev, id: savedId, content, markdown: content } : prev);
+      notify(dbSaved ? `เจน "${title}" ใหม่เสร็จแล้ว` : `เจนใหม่เสร็จ แต่บันทึกลงฐานข้อมูลไม่สำเร็จ (ข้อมูลอยู่ในเครื่องนี้)`, !dbSaved);
+    } catch (err: any) {
+      console.error('[Regenerate] failed', err);
+      notify(`เจนใหม่ไม่สำเร็จ: ${err?.message || 'Unknown error'} (เนื้อหาเดิมยังอยู่)`, true);
+    } finally {
+      setRegeneratingIds(prev => prev.filter(id => id !== article.id));
+    }
+  };
+
+  const handleExportWord = async (article: { id: string; title: string; content?: string; markdown?: string }) => {
+    if (exportingId) return;
+    setExportingId(article.id);
+    try {
+      await exportArticleToWord(article.title, article.content || article.markdown || '');
+      notify('ดาวน์โหลดไฟล์ Word แล้ว');
+    } catch (err: any) {
+      console.error('[ExportWord] failed', err);
+      notify(`Export Word ไม่สำเร็จ: ${err?.message || 'Unknown error'}`, true);
+    } finally {
+      setExportingId(null);
+    }
+  };
 
   const startGenerating = (input: ArticleItem) => {
     // Only queue if not already queued
@@ -1665,7 +1740,9 @@ export default function CampaignSetup() {
                       <div key={`${article.id}-${idx}`} className="group bg-white rounded-3xl p-6 border border-emerald-100 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col h-[280px]">
                         <div className="flex justify-between items-start mb-4">
                           <Badge variant="outline" className="text-emerald-700 border-emerald-200 bg-emerald-50 font-bold px-3 py-1 rounded-xl">
-                            <CheckCircle2 className="w-4 h-4 mr-2" /> เสร็จสิ้น
+                            {regeneratingIds.includes(article.id)
+                              ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> กำลังเจนใหม่...</>
+                              : <><CheckCircle2 className="w-4 h-4 mr-2" /> เสร็จสิ้น</>}
                           </Badge>
                           <Badge variant="secondary" className="font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg border-0">
                             {article.language === 'thai' ? 'TH' : 'EN'}
@@ -1697,8 +1774,25 @@ export default function CampaignSetup() {
                             >
                               <Eye className="w-4 h-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl bg-slate-50 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors">
-                              <Send className="w-4 h-4" />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="เจนบทความนี้ใหม่ (ใช้ค่าตั้งค่าเดิม)"
+                              disabled={regeneratingIds.includes(article.id)}
+                              className="h-9 w-9 rounded-xl bg-slate-50 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
+                              onClick={() => regenerateArticle(article)}
+                            >
+                              <RefreshCw className={`w-4 h-4 ${regeneratingIds.includes(article.id) ? 'animate-spin text-emerald-600' : ''}`} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="ดาวน์โหลดเป็น Word (.docx)"
+                              disabled={exportingId === article.id}
+                              className="h-9 w-9 rounded-xl bg-slate-50 text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition-colors"
+                              onClick={() => handleExportWord(article)}
+                            >
+                              {exportingId === article.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                             </Button>
                             <Button 
                               variant="ghost" 
@@ -2360,6 +2454,14 @@ export default function CampaignSetup() {
             <span className="text-xs text-slate-500">* ข้อมูลนี้สามารถตั้งค่าให้เซฟลงฐานข้อมูลหรืออัปโหลดขึ้นเว็บอัตโนมัติได้ภายหลัง</span>
             <div className="space-x-2">
               <Button variant="outline" onClick={() => setArticleModalOpen(false)}>ปิด</Button>
+              <Button
+                variant="outline"
+                className="inline-flex items-center gap-2"
+                disabled={!generatedArticle || exportingId === generatedArticle.id}
+                onClick={() => generatedArticle && handleExportWord(generatedArticle)}
+              >
+                <Download className="w-4 h-4" /> Word
+              </Button>
               <Button className="bg-emerald-600 hover:bg-emerald-700 text-slate-900 inline-flex items-center gap-2" onClick={async () => {
                 let articleId = generatedArticle?.id;
                 // บันทึกลง DB ทุกครั้งก่อนเปิด เพื่อให้มั่นใจว่ามี content

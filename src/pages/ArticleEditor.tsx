@@ -26,6 +26,7 @@ import { marked } from 'marked';
 import TurndownService from 'turndown';
 import { supabase } from '@/lib/supabase';
 import { fetchArticleById, saveArticle } from '@/lib/articles';
+import { exportArticleToWord } from '@/lib/exportWord';
 import { useAdmin } from '@/hooks/useAdmin';
 
 function usePersistentState<T>(key: string, initialValue: T): [T, (value: T | ((prev: T) => T)) => void] {
@@ -132,6 +133,25 @@ const compressBase64Image = (dataUri: string, maxWidth = 900, quality = 0.70): P
       resolve(dataUri);
     };
   });
+};
+
+// สร้างรูปด้วย Seedream ผ่าน endpoint ของระบบ (/api/gemini/generate + __GLOBAL_IMAGE__) แล้วคืนเป็น data URI
+const generateImageDataUri = async (prompt: string, aspectRatio: string = '16:9'): Promise<string> => {
+  const response = await fetch('/api/gemini/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': '__USE_GLOBAL__' },
+    body: JSON.stringify({ model: '__GLOBAL_IMAGE__', contents: prompt, config: { aspectRatio } })
+  });
+  const raw = await response.text();
+  let data: any;
+  try { data = JSON.parse(raw); } catch { throw new Error(`เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง (HTTP ${response.status})`); }
+  if (!response.ok) throw new Error(typeof data?.error === 'string' ? data.error : 'Failed to generate image');
+  for (const part of data?.candidates?.[0]?.content?.parts || []) {
+    if (part.inlineData?.data) {
+      return `data:${part.inlineData.mimeType || 'image/jpeg'};base64,${part.inlineData.data}`;
+    }
+  }
+  throw new Error('ระบบสร้างภาพสำเร็จแต่ไม่พบข้อมูลภาพ');
 };
 
 const uploadImageToSupabase = async (src: string, altText: string = ''): Promise<string> => {
@@ -464,15 +484,8 @@ const WysiwygEditor = ({ content, onChange }: WysiwygEditorProps) => {
     if (!aiPrompt.trim()) return;
     setIsProcessing(true);
     try {
-      const response = await fetch('/api/seeddream-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: aiPrompt })
-      });
-      const data = await response.json();
-      if (!response.ok || !data.url) throw new Error(data.error || "Failed to generate image");
-
-      const finalUrl = await uploadImageToSupabase(data.url, aiPrompt);
+      const dataUri = await generateImageDataUri(aiPrompt, '16:9');
+      const finalUrl = await uploadImageToSupabase(dataUri, aiPrompt);
       restoreSelection();
       executeCommand('insertImage', finalUrl);
       setImageModalOpen(false);
@@ -810,6 +823,7 @@ export default function ArticleEditor() {
   const [activeTab, setActiveTab] = useState('details');
   const [isEditing, setIsEditing] = useState<boolean>(true);
   const [isCopying, setIsCopying] = useState<boolean>(false);
+  const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
   const titleTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverInfo, setDragOverInfo] = useState<{ index: number, position: 'top' | 'bottom' } | null>(null);
@@ -1224,6 +1238,19 @@ export default function ArticleEditor() {
     }
   };
 
+  const handleExportWord = async () => {
+    if (isExportingWord) return;
+    setIsExportingWord(true);
+    try {
+      const current = latestArticleRef.current || article;
+      await exportArticleToWord(current.title || 'article', current.content || '', { coverImage: current.cover_image || undefined });
+    } catch (e) {
+      console.error('Export Word failed:', e);
+      alert('Export Word ไม่สำเร็จ: ' + (e instanceof Error ? e.message : 'Unknown error'));
+    }
+    setIsExportingWord(false);
+  };
+
   const handleCopyToWordNotion = async () => {
     try {
       setIsCopying(true);
@@ -1438,6 +1465,20 @@ export default function ArticleEditor() {
                       <><div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /> กำลังอัปโหลด...</>
                     ) : (
                       <><Copy className="w-4 h-4 text-purple-500 animate-pulse" /> คัดลอกไป Word/Notion ✨</>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportWord}
+                    disabled={isExportingWord}
+                    className="h-10 px-4 text-xs font-bold text-slate-600 hover:text-blue-600 hover:scale-[1.02] border-slate-200 bg-white hover:bg-slate-50 rounded-xl shadow-sm transition-all flex items-center gap-2 ml-2 disabled:opacity-50 disabled:pointer-events-none"
+                  >
+                    {isExportingWord ? (
+                      <><div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /> กำลังสร้างไฟล์...</>
+                    ) : (
+                      <><Download className="w-4 h-4 text-blue-500" /> ดาวน์โหลด Word (.docx)</>
                     )}
                   </Button>
                 </div>
@@ -1691,15 +1732,8 @@ export default function ArticleEditor() {
                     if (!featuredImageAiPrompt.trim()) return;
                     setIsProcessingFeaturedImage(true);
                     try {
-                      const response = await fetch('/api/seeddream-image', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ prompt: featuredImageAiPrompt })
-                      });
-                      const data = await response.json();
-                      if (!response.ok || !data.url) throw new Error(data.error || "Failed to generate image");
-
-                      const finalUrl = await uploadImageToSupabase(data.url, featuredImageAiPrompt);
+                      const dataUri = await generateImageDataUri(featuredImageAiPrompt, '16:9');
+                      const finalUrl = await uploadImageToSupabase(dataUri, featuredImageAiPrompt);
                       handleUpdateField('cover_image', finalUrl);
                       setFeaturedImageModalOpen(false);
                     } catch (err) {

@@ -1,4 +1,5 @@
 import localforage from 'localforage';
+import { uploadDataUriToStorage } from '../lib/storage';
 
 async function compressBase64Image(dataUri: string, maxWidth = 900, quality = 0.70): Promise<string> {
   if (typeof window === 'undefined') return dataUri;
@@ -345,6 +346,10 @@ async function generateSingleImage(
         } catch (cErr) {
           console.warn("Compression failed", cErr);
         }
+        // อัปโหลดขึ้น Supabase Storage ก่อน → บทความเก็บเป็น URL สาธารณะ เปิดได้ทุกเครื่อง
+        const publicUrl = await uploadDataUriToStorage(dataUri);
+        if (publicUrl) return publicUrl;
+        // อัปโหลดไม่ได้ → fallback เก็บในเบราว์เซอร์ (IndexedDB) เหมือนเดิม
         const imageId = `gemini_img_${Date.now()}_${index}`;
         await localforage.setItem(imageId, dataUri);
         return imageId;
@@ -456,7 +461,9 @@ function redistributeImages(markdown: string): string {
 //  2. [GEMINI_IMAGE_PROMPT: prompt | 16:9)            ← ปิดผิดด้วย )
 //  3. [GEMINI_IMAGE_PROMPT: prompt, 16:9] | 16:9)      ← AR ซ้ำ (อยู่ใน prompt + ข้างนอก)
 //  4. [GEMINI_IMAGE_PROMPT: prompt, 16:9]             ← AR อยู่ข้างใน prompt อย่างเดียว
-const IMAGE_MARKER_REGEX = /\[GEMINI_IMAGE_PROMPT:\s*([\s\S]+?)\s*(?:\|\s*(\d+:\d+)\s*)?[\]\)](?:\s*\|\s*\d+:\d+\s*\)?)?/g;
+// หมายเหตุ: `)` ใช้เป็นตัวปิดได้เฉพาะหลัง "| AR" เท่านั้น — ห้ามให้ `)` ลอยๆ ปิด marker
+// ไม่งั้น prompt ที่มีวงเล็บ เช่น "automated guided vehicle (AGV)" จะถูกตัดกลางคัน
+const IMAGE_MARKER_REGEX = /\[GEMINI_IMAGE_PROMPT:\s*([\s\S]+?)\s*(?:\|\s*(\d+:\d+)\s*[\]\)]|\])(?:\s*\|\s*\d+:\d+\s*\)?)?/g;
 
 // Parse marker ที่ AI สร้างมา (อาจผิดรูปแบบ) ให้ได้ prompt สะอาด + AR ที่ถูกต้อง
 function parseImageMatch(rawPrompt: string, rawAr: string | undefined, fallbackAr: string): { prompt: string; ar: string } {
@@ -506,6 +513,80 @@ function pickIntroStyle(): string {
     }
   }
   return INTRO_STYLES[introStyleDeck.pop()!];
+}
+
+// วลีเปิดสำเร็จรูปที่ห้ามใช้ (ตรวจที่ต้นย่อหน้าแรก)
+const BANNED_INTRO_OPENERS = /^(?:\*\*|\*|_)?\s*(?:ในยุค|ในปัจจุบัน|ปัจจุบัน|ในโลก|ในสังคม|ท่ามกลาง|ไม่ว่าคุณ|ไม่ว่าจะ|เคยสงสัย|หลายคน|เมื่อพูดถึง|ในช่วง\S{0,20}ที่|ด้วยความก้าวหน้า|in today|in the (?:ever|digital|modern|world|age|era)|in an era|in a world|have you ever|whether you|when it comes to|are you looking|nowadays)/i;
+
+// หาย่อหน้าบทนำ (ย่อหน้าแรกหลัง H1 ที่ไม่ใช่รูป/หัวข้อ/ลิสต์) คืนช่วงบรรทัด [start, end)
+function findIntroRange(lines: string[]): { start: number; end: number } | null {
+  let i = lines.findIndex(l => /^#\s/.test(l.trim()));
+  i = i === -1 ? 0 : i + 1;
+  for (; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (!t) continue;
+    if (/^(#|!\[|>|\||[-*+]\s|\d+[.)]\s|---|<)/.test(t)) {
+      if (/^#{2,}\s/.test(t)) return null; // เจอหัวข้อก่อนมีย่อหน้า → ไม่มีบทนำ
+      continue;
+    }
+    let end = i;
+    while (end < lines.length && lines[end].trim()) end++;
+    return { start: i, end };
+  }
+  return null;
+}
+
+// บังคับให้บทนำไม่ขึ้นต้นด้วยท่าสำเร็จรูป: ถ้าเจอ → ให้ AI เขียนย่อหน้าบทนำใหม่ด้วยท่าที่สุ่มมา (ลองครั้งเดียว ล้มเหลวก็ใช้ของเดิม)
+async function ensureUniqueIntro(markdown: string, keyword: string, introStyle: string, isThai: boolean): Promise<string> {
+  try {
+    const lines = markdown.split('\n');
+    const range = findIntroRange(lines);
+    if (!range) return markdown;
+    const original = lines.slice(range.start, range.end).join('\n');
+    if (!BANNED_INTRO_OPENERS.test(original.trim())) return markdown;
+
+    console.log('[Intro] พบบทนำขึ้นต้นด้วยท่าสำเร็จรูป กำลังเขียนบทนำใหม่');
+    const rewritePrompt = `Rewrite ONLY the introduction paragraph below for an SEO article.
+Language: ${isThai ? 'Thai' : 'English'}
+Primary keyword (must appear naturally in the first 100 words, keep it **bold** once): ${keyword}
+
+REQUIRED intro style: ${introStyle}
+
+STRICT RULES:
+- The FIRST WORDS must NOT be any of: ${isThai ? '"ในยุค", "ในปัจจุบัน", "ปัจจุบัน", "ในโลก", "ในสังคม", "ท่ามกลาง", "ไม่ว่าคุณ", "เคยสงสัย", "หลายคน", "เมื่อพูดถึง"' : '"In today", "In the ever", "In the digital age", "Have you ever", "Whether you", "When it comes to", "Nowadays"'}.
+- The first sentence must be specific to this keyword and unusable for any other topic.
+- Keep the same facts and meaning, do not invent statistics. About 80-150 words, one paragraph.
+${isThai ? '- Write every Thai word completely (never drop final characters) and put spaces between sentences.\n' : ''}- Output ONLY the rewritten paragraph. No heading, no quotes, no explanation.
+
+ORIGINAL INTRODUCTION:
+${original}`;
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 90000);
+    const res = await fetch('/api/gemini/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': '__USE_GLOBAL__' },
+      body: JSON.stringify({ model: '__GLOBAL_TEXT__', contents: rewritePrompt, config: {} }),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return markdown;
+    const data = await res.json();
+    let rewritten: string = (data.text || data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    rewritten = rewritten.replace(/^```(?:markdown|md)?\s*\n?/i, '').replace(/\n?```\s*$/i, '').trim();
+
+    // Guard: ผลลัพธ์ต้องสมเหตุสมผล — ไม่ว่าง, ไม่สั้น/ยาวผิดปกติ, ไม่ใช่หัวข้อ/รูป, ไม่ขึ้นต้นท่าต้องห้ามอีก
+    const okLength = rewritten.length >= original.length * 0.4 && rewritten.length <= original.length * 2.5;
+    if (!rewritten || !okLength || /^(#|!\[)/.test(rewritten) || BANNED_INTRO_OPENERS.test(rewritten)) {
+      console.warn('[Intro] ผลการเขียนบทนำใหม่ไม่ผ่านการตรวจ ใช้บทนำเดิม');
+      return markdown;
+    }
+    lines.splice(range.start, range.end - range.start, ...rewritten.split('\n'));
+    return lines.join('\n');
+  } catch (e) {
+    console.warn('[Intro] rewrite failed, keep original', e);
+    return markdown;
+  }
 }
 
 export async function generateArticle(
@@ -650,6 +731,8 @@ ${config.inlineCount > 0 ? `- MUST insert EXACTLY ${config.inlineCount} INLINE I
 Primary Keyword: ${keyword}
 ${title ? `Suggested Title: ${title}` : ''}
 ${config.secondaryKeywords.length > 0 ? `Secondary Keywords to include: ${config.secondaryKeywords.join(', ')}` : ''}
+
+INTRO REMINDER: Start the introduction with this approach — ${introStyle} Never begin it with "ในยุคที่", "ในปัจจุบัน", "In today's", or any other stock opener.
 
 IMPORTANT: Write at least ${Math.round(config.lengthWords * 0.85)} words. Expand each H2 section thoroughly with detailed explanations, examples, and insights. Do NOT stop early.
 Output the article in Markdown format. Use proper heading tags (H1, H2, H3), bullet points where appropriate, and ensure the content flows naturally, provides real value, and is highly optimized. Don't forget to inject the markdown images using the exact custom syntax requested.`;
@@ -800,6 +883,9 @@ Output the article in Markdown format. Use proper heading tags (H1, H2, H3), bul
       finalMarkdown = finalMarkdown.replace(/^```(?:markdown|md)?\s*\n/i, '');
       finalMarkdown = finalMarkdown.replace(/\n```\s*$/i, '');
       finalMarkdown = finalMarkdown.trim();
+
+      // บังคับให้บทนำไม่ใช้ท่าสำเร็จรูป (เขียนใหม่เฉพาะย่อหน้าบทนำ ถ้าตรวจพบ)
+      finalMarkdown = await ensureUniqueIntro(finalMarkdown, keyword, introStyle, isThai);
 
       // Post-processing: แก้คำผิดไทยหลัง AI สร้างเสร็จ (ไม่กินเวลา generate)
       if (isThai) {
