@@ -1,5 +1,6 @@
 import localforage from 'localforage';
 import { uploadDataUriToStorage } from '../lib/storage';
+import { cleanArticleMarkdown } from '../lib/markdownCleanup';
 
 async function compressBase64Image(dataUri: string, maxWidth = 900, quality = 0.70): Promise<string> {
   if (typeof window === 'undefined') return dataUri;
@@ -581,7 +582,7 @@ ${original}`;
       console.warn('[Intro] ผลการเขียนบทนำใหม่ไม่ผ่านการตรวจ ใช้บทนำเดิม');
       return markdown;
     }
-    lines.splice(range.start, range.end - range.start, ...rewritten.split('\n'));
+    lines.splice(range.start, range.end - range.start, '', ...rewritten.split(String.fromCharCode(10)), '');
     return lines.join('\n');
   } catch (e) {
     console.warn('[Intro] rewrite failed, keep original', e);
@@ -690,6 +691,9 @@ ${config.formattingItalics !== false ? '- Use *italics* for minor emphasis.' : '
 ${config.formattingTables !== false ? '- Include Markdown tables where data could be organized.' : '- Do not use tables.'}
 ${config.formattingQuotes !== false ? '- Use > blockquotes for tips, quotes, or important notes.' : '- Do not use blockquotes.'}
 ${config.formattingLists !== false ? '- Use lists (bulleted or numbered) where appropriate.' : '- Avoid using lists.'}
+- HEADINGS ARE SHORT TITLES ONLY (max ~80 characters, never a full sentence). NEVER put a paragraph or a long sentence in a heading (#, ##, ###), and never make normal body text bold or heading-styled. All body text MUST be plain paragraphs.
+- Always leave a blank line before and after every heading and every horizontal rule (---), and between paragraphs.
+- DO NOT add any disclaimer, footnote, note, or sign-off at the end (for example "this article is for general information only", "prices may change", "please consult a specialist"). End the article immediately after its final requested section.
 - Headings Case: ${config.headingCase === 'lower' ? 'use lower case for all headings' : config.headingCase === 'sentence' ? 'Use Sentence case for all headings' : 'Use Title Case for all Headings'}
 
 STRUCTURE RULES:
@@ -885,7 +889,10 @@ Output the article in Markdown format. Use proper heading tags (H1, H2, H3), bul
       finalMarkdown = finalMarkdown.trim();
 
       // บังคับให้บทนำไม่ใช้ท่าสำเร็จรูป (เขียนใหม่เฉพาะย่อหน้าบทนำ ถ้าตรวจพบ)
+      // ล้างโครงสร้าง (heading ปลอม/ข้อความควบรวม) และลบข้อสงวนสิทธิ์ท้ายบทความ
+      finalMarkdown = cleanArticleMarkdown(finalMarkdown, title);
       finalMarkdown = await ensureUniqueIntro(finalMarkdown, keyword, introStyle, isThai);
+      finalMarkdown = cleanArticleMarkdown(finalMarkdown, title);
 
       // Post-processing: แก้คำผิดไทยหลัง AI สร้างเสร็จ (ไม่กินเวลา generate)
       if (isThai) {

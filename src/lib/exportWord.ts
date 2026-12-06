@@ -1,6 +1,19 @@
 // Export บทความ (Markdown) เป็นไฟล์ Word (.docx) พร้อมรูปภาพ และจัดหน้าให้อ่านง่าย
 import { marked } from 'marked';
-import localforage from 'localforage';
+
+// ภาษาของเอกสาร: ไทย (Word จะได้ไม่เดาภาษาเองแล้วขีดแดงทั้งหน้า)
+const LANG = { value: 'th-TH', eastAsia: 'th-TH', bidirectional: 'th-TH' };
+
+/**
+ * ล้างอักขระที่มองไม่เห็นซึ่งมักติดมากับข้อความที่ AI สร้าง (zero-width space/joiner, BOM, soft hyphen,
+ * ช่องว่างพิเศษ เช่น NBSP, อักขระควบคุม) — อักขระพวกนี้ทำให้ Word ตัดคำ/ตรวจคำสะกดเพี้ยนและขีดแดง
+ */
+export function cleanText(s: string): string {
+  return s
+    .replace(/[​-‍⁠﻿­᠎]/g, '')
+    .replace(/[     　]/g, ' ')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+}
 
 const FONT = { ascii: 'Calibri', hAnsi: 'Calibri', cs: 'Tahoma', eastAsia: 'Tahoma' };
 const MONO = { ascii: 'Consolas', hAnsi: 'Consolas', cs: 'Consolas', eastAsia: 'Consolas' };
@@ -23,6 +36,7 @@ async function loadImage(src: string): Promise<LoadedImage | null> {
   try {
     let url = src;
     if (src.startsWith('gemini_img_')) {
+      const localforage = (await import('localforage')).default;
       const stored = await localforage.getItem<string>(src);
       if (!stored) return null;
       url = stored;
@@ -54,7 +68,8 @@ export interface ExportOptions {
   coverImage?: string;
 }
 
-export async function exportArticleToWord(title: string, markdown: string, options: ExportOptions = {}): Promise<void> {
+/** สร้างไฟล์ .docx เป็น Blob (แยกจากการดาวน์โหลดเพื่อให้ทดสอบได้) */
+export async function buildDocxBlob(title: string, markdown: string, options: ExportOptions = {}): Promise<Blob> {
   const docx = await import('docx');
   const {
     Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
@@ -71,7 +86,9 @@ export async function exportArticleToWord(title: string, markdown: string, optio
 
   const mkRun = (text: string, st: InlineStyle = {}, extra: Record<string, any> = {}) =>
     new TextRun({
-      text,
+      text: cleanText(text),
+      noProof: true, // ไม่ให้ Word ขีดเส้นแดงตรวจคำสะกด (ข้อความไทย/ศัพท์เทคนิคจะโดนขีดทั้งหน้า)
+      language: LANG,
       bold: st.bold,
       boldComplexScript: st.bold,
       italics: st.italics,
@@ -296,7 +313,7 @@ export async function exportArticleToWord(title: string, markdown: string, optio
   const hasH1 = tokens.some((t: any) => t.type === 'heading' && t.depth === 1);
   const body = await blocks(tokens as any[]);
   if (!hasH1 && title) {
-    body.unshift(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: title })] }));
+    body.unshift(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: cleanText(title), noProof: true, language: LANG })] }));
   }
 
   const bulletLevels = ['•', '◦', '▪'].map((text, level) => ({
@@ -325,7 +342,7 @@ export async function exportArticleToWord(title: string, markdown: string, optio
     styles: {
       default: {
         document: {
-          run: { font: FONT, size: 22, sizeComplexScript: 22, color: '1E293B' },
+          run: { font: FONT, size: 22, sizeComplexScript: 22, color: '1E293B', noProof: true, language: LANG },
           paragraph: { spacing: { line: 340 } },
         },
         heading1: headingStyle(44, '0F172A', 0, 280),
@@ -365,7 +382,11 @@ export async function exportArticleToWord(title: string, markdown: string, optio
     ],
   });
 
-  const blob = await Packer.toBlob(doc);
+  return Packer.toBlob(doc);
+}
+
+export async function exportArticleToWord(title: string, markdown: string, options: ExportOptions = {}): Promise<void> {
+  const blob = await buildDocxBlob(title, markdown, options);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
