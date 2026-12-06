@@ -1,13 +1,67 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
 
+/* ============================================================
+   CipherTheSeo design tokens
+   สี: หมึกน้ำเงิน (ink) · กระดาษเย็น (paper) · หยก (jade) · เหลืองสัญญาณ (signal)
+   ทุกหน้าที่เขียนคลาส emerald-* / slate-* / teal-* ไว้เดิม จะถูกรีแมปมาใช้พาเลตนี้อัตโนมัติ
+   ============================================================ */
+@theme {
+    /* หยก: สีแบรนด์และสถานะสำเร็จ (600 = หน้าปุ่มหลัก, 800 = ขอบ) */
+    --color-emerald-50: #eaf8f2;
+    --color-emerald-100: #cdefe0;
+    --color-emerald-200: #9fe2c5;
+    --color-emerald-300: #64cfa6;
+    --color-emerald-400: #2eb888;
+    --color-emerald-500: #12a073;
+    --color-emerald-600: #0b8a62;
+    --color-emerald-700: #096f4f;
+    --color-emerald-800: #08583f;
+    --color-emerald-900: #063f2d;
+    --color-emerald-950: #032a1e;
+
+    /* teal ใช้คู่กับหยกในไล่สี: เอียงไปทางฟ้าเล็กน้อย */
+    --color-teal-50: #e9f8f8;
+    --color-teal-100: #c9eeee;
+    --color-teal-200: #98e0e0;
+    --color-teal-300: #5ccbcc;
+    --color-teal-400: #26b3b8;
+    --color-teal-500: #0f9aa3;
+    --color-teal-600: #0b7f89;
+    --color-teal-700: #0a656e;
+    --color-teal-800: #0a4f57;
+    --color-teal-900: #093c43;
+
+    /* slate → หมึกน้ำเงิน: ตัวอักษร/เส้น/พื้นเทาทั้งโปรแกรมจะเอียงไปทางน้ำเงินเข้มเหมือนกัน */
+    --color-slate-50: #f5f7fb;
+    --color-slate-100: #eaeef5;
+    --color-slate-200: #d9dfeb;
+    --color-slate-300: #bcc6d6;
+    --color-slate-400: #8997ae;
+    --color-slate-500: #5f6e87;
+    --color-slate-600: #475670;
+    --color-slate-700: #344158;
+    --color-slate-800: #222d42;
+    --color-slate-900: #0f1b2e;
+    --color-slate-950: #0a1322;
+
+    /* เหลืองสัญญาณ: จุดเน้นเล็กๆ (ไฮไลต์, ตัวเลข, ป้ายพิเศษ) */
+    --color-signal-100: #fdeccb;
+    --color-signal-300: #f8cd7c;
+    --color-signal-400: #f5b94f;
+    --color-signal-500: #f2a93b;
+    --color-signal-700: #b0700f;
+
+    --color-ink: #0f1b2e;
+    --color-paper: #ebeff5;
+}
+
 @theme inline {
-    --font-sans: 'Noto Sans Thai', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-heading: 'Noto Sans Thai', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Noto Sans', 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'Noto Sans', 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,172 +93,318 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    /* ลำดับความโค้ง: ช่องกรอก/ปุ่ม = lg(12px) · การ์ด = 2xl · popup/ส่วนเด่น = 3xl */
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-xl: calc(var(--radius) * 1.3);
+    --radius-2xl: calc(var(--radius) * 1.6);
+    --radius-3xl: calc(var(--radius) * 2);
+    --radius-4xl: calc(var(--radius) * 2.4);
     --animate-pulse-slow: pulse-slow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @keyframes pulse-slow {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
 :root {
-    --background: oklch(0.99 0 0);
-    --foreground: oklch(0.13 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.13 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.13 0 0);
-    --primary: oklch(0.488 0.243 264.376); /* Purple 600 */
-    --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.96 0 0);
-    --secondary-foreground: oklch(0.20 0 0);
-    --muted: oklch(0.96 0 0);
-    --muted-foreground: oklch(0.55 0 0);
-    --accent: oklch(0.96 0 0);
-    --accent-foreground: oklch(0.20 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.92 0 0);
-    --input: oklch(0.92 0 0);
-    --ring: oklch(0.488 0.243 264.376); /* Primary Ring */
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.75rem; /* Larger modern roundness */
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --background: #ebeff5;
+    --foreground: #0f1b2e;
+    --card: #ffffff;
+    --card-foreground: #0f1b2e;
+    --popover: #ffffff;
+    --popover-foreground: #0f1b2e;
+    --primary: #0b8a62;
+    --primary-foreground: #ffffff;
+    --secondary: #e3e8f1;
+    --secondary-foreground: #0f1b2e;
+    --muted: #e6ebf3;
+    --muted-foreground: #5f6e87;
+    --accent: #dcf3ea;
+    --accent-foreground: #08583f;
+    --destructive: #cf3149;
+    --border: #d5dce8;
+    --input: #c3ccdb;
+    --ring: #12a073;
+    --chart-1: #0b8a62;
+    --chart-2: #0f9aa3;
+    --chart-3: #f2a93b;
+    --chart-4: #475670;
+    --chart-5: #8997ae;
+    --radius: 0.5rem;
+    --sidebar: #0f1b2e;
+    --sidebar-foreground: #eaeef5;
+    --sidebar-primary: #0b8a62;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #1b2940;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #24344d;
+    --sidebar-ring: #12a073;
+
+    /* ความลึก 3D */
+    --edge-key: rgb(0 0 0 / 0.26);
+    --edge-key-light: rgb(15 27 46 / 0.16);
+    --plate-layer-1: #e0e6f0;
+    --plate-layer-2: #cdd5e3;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.488 0.243 264.376);
-    --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: #0a1322;
+    --foreground: #eaeef5;
+    --card: #14213a;
+    --card-foreground: #eaeef5;
+    --popover: #14213a;
+    --popover-foreground: #eaeef5;
+    --primary: #12a073;
+    --primary-foreground: #ffffff;
+    --secondary: #1b2940;
+    --secondary-foreground: #eaeef5;
+    --muted: #1b2940;
+    --muted-foreground: #8997ae;
+    --accent: #1b2940;
+    --accent-foreground: #eaeef5;
+    --destructive: #f0647a;
+    --border: rgb(255 255 255 / 10%);
+    --input: rgb(255 255 255 / 15%);
+    --ring: #2eb888;
+    --sidebar: #0f1b2e;
+    --sidebar-foreground: #eaeef5;
+    --sidebar-primary: #12a073;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #1b2940;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgb(255 255 255 / 10%);
+    --sidebar-ring: #2eb888;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
+    font-feature-settings: "kern", "liga";
+    -webkit-font-smoothing: antialiased;
+  }
   html {
     @apply font-sans;
-    }
+    scroll-behavior: smooth;
+  }
+  /* ภาษาไทยมีสระ/วรรณยุกต์ซ้อนบนล่าง ต้องการ line-height สูงกว่าละติน */
+  body { line-height: 1.65; }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.005em;
+    line-height: 1.3;
+  }
+  :focus-visible { outline-color: var(--ring); }
+  ::selection { background: rgb(18 160 115 / 0.25); }
+
+  /* แถบเลื่อนบางๆ ให้เข้ากับธีม (ไม่ซ่อนจนใช้งานไม่ได้) */
+  * { scrollbar-width: thin; scrollbar-color: #bcc6d6 transparent; }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb { background: #bcc6d6; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+  *::-webkit-scrollbar-thumb:hover { background: #8997ae; background-clip: content-box; border: 3px solid transparent; }
 }
 
-/* Custom Markdown Rendering Styles */
+/* ============================================================
+   ความลึก 3D: keycap (ปุ่ม) · plate (การ์ด) · well (ช่องกรอกแบบเว้า)
+   ใช้สีดำโปร่งใสทำขอบ จึงเข้ากับปุ่มทุกสี แม้หน้าไหนเขียน bg-* ทับไว้
+   ============================================================ */
+@layer components {
+  /* ระบบแบนราบ: ขาว + เขียว ขอบบาง ไม่มีเงาลอย/ปุ่มนูน/ไล่สี */
+  .key {
+    border-color: rgb(15 35 27 / 0.14);
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 90ms ease;
+  }
+  .key:hover:not(:disabled):not([aria-disabled="true"]) { filter: brightness(0.96); }
+  .key:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
+  .key:disabled, .key[aria-disabled="true"] { filter: saturate(0.5); opacity: 0.7; }
+  .key-light { background-image: none; border-color: rgb(15 35 27 / 0.16); }
+  .key.bg-primary { background-image: none; background-color: #0B8A62; border-color: #0B8A62; box-shadow: none; }
+  .key.bg-primary:hover:not(:disabled) { background-color: #097552; filter: none; }
+
+  .plate, .plate-flat {
+    background-color: #fff;
+    border: 1px solid rgb(15 35 27 / 0.1);
+    box-shadow: none;
+  }
+  .plate-lift { transition: border-color 160ms ease, transform 160ms ease; }
+  .plate-lift:hover { transform: translateY(-2px); border-color: #0B8A62; }
+  .glass { background: #fff; border: 1px solid rgb(15 35 27 / 0.1); }
+
+  .well {
+    background-color: #fff;
+    border: 1px solid var(--input);
+    box-shadow: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .well:hover:not(:disabled) { border-color: var(--color-slate-400); }
+  .well:focus-visible, .well:focus-within {
+    border-color: #0B8A62;
+    box-shadow: 0 0 0 3px rgb(11 138 98 / 0.18);
+    outline: none;
+  }
+
+  /* พื้นหลังหน้าแอป: ขาวอมเขียวเรียบ (เส้นคลื่นอยู่ในคอมโพเนนต์) */
+  .paper-grid { background-color: #F7FAF8; background-image: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   Markdown (พรีวิวบทความ)
+   ============================================================ */
 .markdown-body {
   @apply text-slate-700 leading-relaxed font-sans text-[15px] font-normal subpixel-antialiased;
 }
-.markdown-body h1, 
-.markdown-body h2, 
-.markdown-body h3, 
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
 .markdown-body h4 {
-  @apply font-bold text-slate-900 mt-6 mb-3 tracking-tight;
+  @apply font-bold text-slate-900 mt-7 mb-3 tracking-tight;
 }
 .markdown-body h1 { @apply text-2xl; }
 .markdown-body h2 { @apply text-xl; }
 .markdown-body h3 { @apply text-lg; }
 .markdown-body p, .markdown-body div {
-  @apply mb-4 leading-[1.7] font-normal text-slate-700;
+  @apply mb-4 leading-[1.8] font-normal text-slate-700;
 }
 .markdown-body ul {
-  @apply list-disc mb-4 space-y-1.5 pl-6 marker:text-slate-400;
+  @apply list-disc mb-4 space-y-1.5 pl-6 marker:text-emerald-600;
 }
 .markdown-body ol {
-  @apply list-decimal mb-4 space-y-1.5 pl-6 marker:text-slate-500 marker:font-medium;
+  @apply list-decimal mb-4 space-y-1.5 pl-6 marker:text-emerald-700 marker:font-semibold;
 }
 .markdown-body li {
-  @apply leading-[1.7];
+  @apply leading-[1.8];
 }
 .markdown-body li p {
   @apply inline;
 }
 .markdown-body a {
-  @apply text-emerald-600 hover:text-emerald-700 hover:underline font-medium;
+  @apply text-emerald-700 hover:text-emerald-800 underline underline-offset-2 decoration-emerald-300 font-medium;
 }
 .markdown-body strong {
   @apply font-semibold text-slate-900;
 }
 .markdown-body blockquote {
-  @apply border-l-[4px] border-slate-300 pl-4 py-1.5 italic text-slate-600 bg-slate-50 mb-4;
+  @apply border-l-[4px] border-emerald-500 pl-4 pr-3 py-2 text-slate-700 bg-emerald-50/60 rounded-r-lg mb-4;
 }
 .markdown-body img {
-  @apply w-full h-auto max-h-[500px] object-cover rounded-xl my-6 shadow-sm border border-slate-100;
+  @apply w-full h-auto max-h-[500px] object-cover rounded-2xl my-6 border border-slate-200;
+  box-shadow: 0 4px 0 -2px var(--plate-layer-1), 0 18px 28px -18px rgb(15 27 46 / 0.35);
+}
+.markdown-body hr {
+  @apply my-8 border-slate-200;
 }
 
-/* Table Styling matching reference */
 .markdown-body table {
   @apply w-full border-collapse mb-8 text-[15px] overflow-hidden rounded-lg border border-slate-200 hidden sm:table;
 }
-/* Responsive table wrapper for mobile */
 .markdown-body .table-wrapper {
   @apply w-full overflow-x-auto mb-8 block sm:table;
 }
-.markdown-body table, 
-.markdown-body th, 
+.markdown-body table,
+.markdown-body th,
 .markdown-body td {
   @apply border border-slate-200;
 }
 .markdown-body th {
-  @apply bg-[#f8f9fa] text-slate-800 font-bold px-4 py-3 text-left;
+  @apply bg-slate-100 text-slate-800 font-bold px-4 py-3 text-left;
 }
 .markdown-body td {
   @apply px-4 py-3 text-slate-700 bg-white;
 }
 .markdown-body tr:nth-child(even) td {
-  @apply bg-slate-50/50;
+  @apply bg-slate-50;
 }
 .markdown-body :first-child {
   @apply mt-0;
 }
 .markdown-body :last-child {
   @apply mb-0;
+}
+
+/* ---------- IsoStack: กองกระดาษ 3D ---------- */
+.iso-scene { perspective: 1200px; width: 260px; height: 260px; display: flex; align-items: center; justify-content: center; }
+.iso-stack { position: relative; width: 170px; height: 210px; transform-style: preserve-3d; transform: rotateX(calc(58deg + var(--ix, 0deg))) rotateZ(calc(-38deg + var(--iz, 0deg))); transition: transform 180ms ease-out; }
+.iso-sheet {
+  position: absolute; inset: 0; border-radius: 14px; padding: 20px;
+  border: 1px solid #d5dce8;
+  box-shadow: 6px 8px 0 rgb(15 27 46 / 0.12), 14px 18px 24px rgb(15 27 46 / 0.18);
+  transform: translateZ(var(--z));
+  animation: iso-rise 700ms cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes iso-rise { from { transform: translateZ(0); opacity: 0; } to { transform: translateZ(var(--z)); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .iso-sheet { animation: none; } }
+
+/* ---------- TiltCard: เอียง 3D + แสงสะท้อนตามเมาส์ ---------- */
+.tilt-card {
+  position: relative;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 160ms ease-out, box-shadow 200ms ease;
+  will-change: transform;
+}
+.tilt-card:hover { border-color: #0B8A62; }
+.tilt-glare {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.65), transparent 45%);
+  mix-blend-mode: soft-light; transition: opacity 200ms ease;
+}
+.tilt-card:hover .tilt-glare { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tilt-card { transform: none !important; } }
+
+/* ReactBits-style: GradientText + SpotlightCard */
+.rb-gradient-text {
+  background-image: linear-gradient(90deg, #34d399, #38bdf8, #fbbf24, #34d399);
+  background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: rb-gradient 8s linear infinite;
+}
+@keyframes rb-gradient { to { background-position: 300% 0; } }
+.rb-spot { position: relative; overflow: hidden; isolation: isolate; }
+.rb-spot::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; pointer-events: none;
+  background: radial-gradient(360px circle at var(--sx, 50%) var(--sy, 50%), var(--glow), transparent 60%);
+  transition: opacity 250ms ease;
+}
+.rb-spot:hover::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .rb-gradient-text { animation: none; } }
+.rb-gradient-text.on-light { background-image: linear-gradient(90deg, #059669, #0891b2, #2563eb, #059669); }
+
+/* ReactBits-style animations */
+@property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes rb-spin { to { --a: 360deg; } }
+.rb-beam { position:absolute; inset:0; border-radius:inherit; padding:2px; pointer-events:none;
+  background: conic-gradient(from var(--a), transparent 0 72%, var(--beam,#0B8A62) 88%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: rb-spin 4s linear infinite; }
+.rb-star { position:relative; display:inline-block; overflow:hidden; border-radius:.75rem; padding:2px; }
+.rb-star-in { position:relative; z-index:1; display:block; }
+.rb-star-g { position:absolute; width:300%; height:60%; border-radius:50%; opacity:.9;
+  background: radial-gradient(circle, var(--star,#34d399), transparent 12%); }
+.rb-star-b { bottom:-14px; right:-250%; animation: rb-star-b 5s linear infinite alternate; }
+.rb-star-t { top:-14px; left:-250%; animation: rb-star-t 5s linear infinite alternate; }
+@keyframes rb-star-b { from { transform: translate(0,0); opacity:1 } to { transform: translate(-100%,0); opacity:0 } }
+@keyframes rb-star-t { from { transform: translate(0,0); opacity:1 } to { transform: translate(100%,0); opacity:0 } }
+.rb-shiny { background-image: linear-gradient(110deg, var(--shine-base,rgb(255 255 255/.65)) 40%, var(--shine-hi,#fff) 50%, var(--shine-base,rgb(255 255 255/.65)) 60%);
+  background-size: 250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation: rb-shiny 3s linear infinite; }
+@keyframes rb-shiny { from { background-position: 150% 0 } to { background-position: -50% 0 } }
+@keyframes rb-mark { from { background-size: 0% 100% } to { background-size: 100% 100% } }
+.rb-mark { background: linear-gradient(#BFEBD7,#BFEBD7) no-repeat left / 0% 100%; animation: rb-mark 900ms 600ms cubic-bezier(.22,1,.36,1) forwards; }
+@keyframes rb-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+.rb-float { animation: rb-float 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rb-beam,.rb-star-g,.rb-shiny,.rb-float { animation: none; }
+  .rb-mark { animation: none; background-size: 100% 100%; }
 }

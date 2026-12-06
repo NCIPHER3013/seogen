@@ -105,7 +105,7 @@ export default function Articles() {
   const getStatusBadge = (status: string) => {
     switch (status?.toLowerCase()) {
       case 'completed': return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-0"><FileCheck className="w-3 h-3 mr-1" /> เสร็จสิ้น</Badge>;
-      case 'published': return <Badge className="bg-blue-100 text-lime-700 hover:bg-blue-100 border-0">เผยแพร่แล้ว</Badge>;
+      case 'published': return <Badge className="bg-sky-100 text-sky-800 hover:bg-sky-100 border-0">เผยแพร่แล้ว</Badge>;
       case 'generating': return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-0"><Loader2 className="w-3 h-3 mr-1 animate-spin" /> กำลังสร้าง</Badge>;
       default: return <Badge className="bg-slate-50 text-slate-700 hover:bg-slate-50 border-0"><FileClock className="w-3 h-3 mr-1" /> ร่าง</Badge>;
     }
@@ -115,38 +115,30 @@ export default function Articles() {
 
   return (
     <AppLayout user={user}>
-      <div className="flex-1 w-full bg-white/70 backdrop-blur-sm rounded-[2rem] shadow-sm border border-slate-100/50 overflow-hidden min-h-[calc(100vh-8rem)]">
+      <div className="flex-1 w-full">
         
         {/* Main Content Area */}
-        <main className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 lg:p-12 relative z-10 h-full">
-          {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">บทความทั้งหมด</h1>
-            <Button onClick={() => navigate('/campaign/new')} className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm hover:shadow-md transition-all gap-2 rounded-xl h-11 px-6 font-medium">
-              <Plus className="w-4 h-4" /> สร้างแคมเปญใหม่
-            </Button>
-          </div>
-          
+        <main className="relative z-10">
           <div className="max-w-6xl mx-auto space-y-6">
             
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
-                <h1 className="text-3xl font-bold tracking-tight text-slate-900">บทความของคุณ</h1>
+                <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">บทความของคุณ</h1>
                 <p className="text-slate-500 mt-1">จัดการและดูประวัติบทความที่ถูกสร้างโดย AI ทั้งหมดของคุณที่นี่</p>
               </div>
-              <Button onClick={() => navigate('/campaign/new')} className="bg-emerald-600 hover:bg-emerald-700 text-slate-900 gap-2 shadow-md">
+              <Button onClick={() => navigate('/campaign/new')} size="lg">
                 <Plus className="w-4 h-4" /> สร้างบทความใหม่
               </Button>
             </div>
 
-            <Card className="border-slate-100 shadow-lg shadow-slate-200/50 rounded-2xl overflow-hidden bg-white">
+            <Card className="overflow-hidden py-0 gap-0">
               <div className="p-4 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
                 <div className="relative flex-1 max-w-sm">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                   <input 
                     type="text" 
                     placeholder="ค้นหาชื่อบทความ..." 
-                    className="w-full pl-9 pr-4 py-2 bg-white border border-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all"
+                    className="well w-full h-10 pl-9 pr-4 rounded-lg text-sm"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                   />
@@ -163,8 +155,9 @@ export default function Articles() {
                     <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 border border-slate-100 shadow-inner">
                       <FileText className="w-8 h-8 text-slate-700" />
                     </div>
-                    <p className="text-lg font-medium text-slate-500 mb-1">ไม่พบบทความ</p>
-                    <p className="text-sm text-center max-w-sm">คุณยังไม่มีบทความที่สร้างเสร็จแล้ว หรือไม่มีผลลัพธ์การค้นหาที่ตรงกับคำที่คุณพิมพ์</p>
+                    <p className="text-lg font-semibold text-slate-900 mb-1">{searchQuery ? 'ไม่พบบทความที่ตรงกับคำค้นหา' : 'ยังไม่มีบทความ'}</p>
+                    <p className="text-sm text-center max-w-sm">{searchQuery ? 'ลองเปลี่ยนคำค้นหา หรือล้างช่องค้นหา' : 'เริ่มจากเพิ่มคีย์เวิร์ดในหน้าแคมเปญ แล้วบทความที่สร้างเสร็จจะมาอยู่ที่นี่'}</p>
+                    {!searchQuery && <Button onClick={() => navigate('/campaign/new')} className="mt-5"><Plus className="w-4 h-4" /> ไปเพิ่มคีย์เวิร์ด</Button>}
                   </div>
                 ) : (
                   <div className="overflow-x-auto">

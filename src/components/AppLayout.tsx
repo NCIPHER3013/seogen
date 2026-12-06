@@ -3,7 +3,8 @@ import { LayoutDashboard, Plus, FileText, User, Sparkles, LogOut, Menu, X, Users
 import { supabase } from '@/lib/supabase';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAdmin } from '@/hooks/useAdmin';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import Waves from '@/components/Waves';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -118,191 +119,103 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
     navLinks.push({ to: "/admin", icon: Users, label: "แอดมิน" });
   }
 
+  const isActiveLink = (to: string) =>
+    location.pathname.startsWith(to) && (to !== '/dashboard' || location.pathname === '/dashboard');
+  const displayName = user?.email?.split('@')[0] || 'User';
+
   return (
-    <div className="min-h-[100dvh] bg-slate-50/50 font-sans text-slate-900 selection:bg-emerald-500/20 flex flex-col relative overflow-x-hidden">
-      
-      {/* Decorative Background Gradients (Light Smoky Aurora) */}
-      <div className="fixed inset-0 w-full h-full overflow-hidden pointer-events-none bg-slate-50" style={{ zIndex: 0 }}>
-        <svg className="absolute w-full h-full opacity-60" preserveAspectRatio="none" viewBox="0 0 1440 800">
-          <defs>
-            <linearGradient id="smoke-grad1" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.4" />
-              <stop offset="50%" stopColor="#0ea5e9" stopOpacity="0.5" />
-              <stop offset="100%" stopColor="#84cc16" stopOpacity="0.2" />
-            </linearGradient>
-            <linearGradient id="smoke-grad2" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.4" />
-              <stop offset="50%" stopColor="#14b8a6" stopOpacity="0.5" />
-              <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.3" />
-            </linearGradient>
-            <linearGradient id="smoke-grad3" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.2" />
-              <stop offset="50%" stopColor="#2dd4bf" stopOpacity="0.4" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.3" />
-            </linearGradient>
-            <filter id="glow-heavy" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="35" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id="glow-soft" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="20" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          {/* Base thick ribbon */}
-          <motion.path
-            fill="none"
-            stroke="url(#smoke-grad3)"
-            strokeWidth="60"
-            filter="url(#glow-heavy)"
-            style={{ mixBlendMode: 'multiply' }}
-            d="M -100 800 C 300 700 400 300 800 400 C 1100 450 1300 100 1540 50"
-            animate={{ 
-              opacity: [0.5, 1, 0.5],
-              y: [0, -30, 0],
-              scaleY: [1, 1.05, 1]
-            }}
-            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-          />
-
-          {/* Main bright ribbon */}
-          <motion.path
-            fill="none"
-            stroke="url(#smoke-grad1)"
-            strokeWidth="40"
-            filter="url(#glow-soft)"
-            style={{ mixBlendMode: 'multiply' }}
-            d="M -100 900 C 200 600 500 500 850 300 C 1150 150 1350 200 1540 -50"
-            animate={{ 
-              opacity: [0.5, 0.8, 0.5],
-              y: [0, 40, 0],
-              scaleY: [1, 0.95, 1]
-            }}
-            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-          />
-
-          {/* Secondary top ribbon */}
-          <motion.path
-            fill="none"
-            stroke="url(#smoke-grad2)"
-            strokeWidth="30"
-            filter="url(#glow-soft)"
-            style={{ mixBlendMode: 'multiply' }}
-            d="M -100 600 C 350 750 600 150 1000 250 C 1300 300 1400 -50 1540 -100"
-            animate={{ 
-              opacity: [0.3, 0.6, 0.3],
-              y: [0, -25, 0],
-              scaleY: [1, 1.08, 1]
-            }}
-            transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-          />
-          
-          {/* Subtle fill behind */}
-          <motion.g animate={{ opacity: [0.1, 0.2, 0.1] }} transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}>
-            <path
-              fill="url(#smoke-grad1)"
-              opacity="0.1"
-              style={{ mixBlendMode: 'multiply' }}
-              d="M -100 900 C 200 600 500 500 850 300 C 1150 150 1350 200 1540 -50 L 1540 800 L -100 800 Z"
-            />
-          </motion.g>
-        </svg>
+    <div className="min-h-[100dvh] paper-grid font-sans text-slate-900 selection:bg-emerald-500/20 flex flex-col relative overflow-x-clip">
+      {/* พื้นหลังคลื่น (ReactBits Waves) เส้นเขียวบางบนขาว */}
+      <div className="fixed inset-0 z-0 pointer-events-none opacity-70 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden>
+        <Waves rotation={90} lineColor="#d9ebe1" accentColor="#0B8A62" backgroundColor="#F7FAF8" spacing={22} amplitude={34} speed={0.35} mouseInteraction={false} clickRipple={false} dpr={1} />
       </div>
+      {/* แถบนำทางหลัก: ขาวเรียบ ขอบล่างบาง */}
+      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="mx-auto max-w-7xl h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <Link to="/dashboard" className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+            <span className="size-8 rounded-lg bg-[#0B8A62] text-white flex items-center justify-center">
+              <Sparkles className="size-4" />
+            </span>
+            <span className="font-heading text-lg font-bold tracking-tight text-[#10231B]">CipherTheSeo</span>
+          </Link>
 
-      {/* Floating Top Navigation */}
-      <motion.header 
-        initial={{ y: -100 }}
-        animate={{ y: 0 }}
-        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-        className="sticky top-4 md:top-6 z-50 mx-4 md:mx-auto max-w-6xl w-[calc(100%-2rem)] bg-white/70 backdrop-blur-xl border border-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] px-4 md:px-6 py-3 md:py-4 flex items-center justify-between"
-      >
-        <Link to="/dashboard" className="flex items-center gap-2 font-bold text-lg md:text-xl text-slate-800">
-          <div className="bg-emerald-100 p-1.5 md:p-2 rounded-xl text-emerald-600">
-            <Sparkles className="w-4 h-4 md:w-5 md:h-5" />
-          </div>
-          <span>CipherThe<span className="text-emerald-500 font-light">Seo</span></span>
-        </Link>
-
-        {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-1 bg-slate-100/50 p-1.5 rounded-2xl border border-slate-200/50">
-          {navLinks.map(link => {
-            const isActive = location.pathname.startsWith(link.to) && (link.to !== '/dashboard' || location.pathname === '/dashboard');
-            return (
-              <Link 
-                key={link.to}
-                to={link.to} 
-                className={`px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition-all ${
-                  isActive 
-                    ? 'bg-white shadow-sm text-emerald-600 font-semibold' 
-                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
-                }`}
-              >
-                <link.icon className="w-4 h-4" /> {link.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden md:flex items-center gap-3">
-          <div className="text-right mr-2">
-            <p className="text-sm font-semibold text-slate-800">{user?.email?.split('@')[0] || 'User'}</p>
-            <p className="text-xs text-slate-500">บัญชีผู้ใช้</p>
-          </div>
-          <button onClick={handleSignOut} className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-500 flex items-center justify-center transition-colors">
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Mobile Toggle */}
-        <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="md:hidden w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
-          {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
-      </motion.header>
-
-      {/* Mobile Menu Dropdown */}
-      <AnimatePresence>
-        {isMobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
-            className="md:hidden fixed top-20 left-4 right-4 z-40 bg-white border border-slate-100 rounded-3xl p-4 shadow-xl shadow-slate-200/50 flex flex-col gap-2"
-          >
+          <nav className="hidden md:flex items-stretch gap-1 h-full" aria-label="เมนูหลัก">
             {navLinks.map(link => {
-              const isActive = location.pathname.startsWith(link.to) && (link.to !== '/dashboard' || location.pathname === '/dashboard');
+              const active = isActiveLink(link.to);
               return (
-                <Link 
+                <Link
                   key={link.to}
-                  to={link.to} 
-                  onClick={() => setIsMobileMenuOpen(false)} 
-                  className={`px-4 py-3 rounded-2xl font-medium flex items-center gap-3 ${
-                    isActive
-                      ? 'bg-emerald-50 text-emerald-600 font-semibold'
-                      : 'text-slate-600 hover:bg-slate-50'
+                  to={link.to}
+                  aria-current={active ? 'page' : undefined}
+                  className={`px-4 text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
+                    active ? 'border-[#0B8A62] text-[#0B6B4C]' : 'border-transparent text-slate-500 hover:text-[#10231B]'
                   }`}
                 >
-                  <link.icon className="w-5 h-5" /> {link.label}
+                  <link.icon className="size-4" /> {link.label}
                 </Link>
               );
             })}
-            <div className="h-px bg-slate-100 my-2" />
-            <button onClick={handleSignOut} className="px-4 py-3 rounded-2xl text-red-500 font-medium hover:bg-red-50 flex items-center gap-3">
-              <LogOut className="w-5 h-5" /> ออกจากระบบ
+          </nav>
+
+          <div className="hidden md:flex items-center gap-3 shrink-0">
+            <div className="text-right leading-tight max-w-[10rem]">
+              <p className="text-sm font-semibold truncate text-[#10231B]">{displayName}</p>
+              <p className="text-xs text-slate-500">บัญชีผู้ใช้</p>
+            </div>
+            <button
+              onClick={handleSignOut}
+              title="ออกจากระบบ"
+              aria-label="ออกจากระบบ"
+              className="size-10 rounded-lg border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            >
+              <LogOut className="size-4" />
+            </button>
+          </div>
+
+          <button
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            aria-label={isMobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
+            aria-expanded={isMobileMenuOpen}
+            className="md:hidden size-10 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
+          >
+            {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
+      </header>
+
+      <AnimatePresence>
+        {isMobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.15 }}
+            className="md:hidden fixed top-16 left-0 right-0 z-40 bg-white border-b border-slate-200 rounded-none p-3 flex flex-col gap-1.5"
+          >
+            <p className="px-3 pt-1 pb-2 text-xs text-slate-500 border-b border-slate-200 mb-1">
+              เข้าสู่ระบบเป็น <span className="font-semibold text-slate-700">{displayName}</span>
+            </p>
+            {navLinks.map(link => (
+              <Link
+                key={link.to}
+                to={link.to}
+                onClick={() => setIsMobileMenuOpen(false)}
+                className={`h-12 px-4 rounded-xl font-semibold flex items-center gap-3 ${
+                  isActiveLink(link.to) ? 'bg-emerald-50 text-emerald-800' : 'text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <link.icon className="size-5" /> {link.label}
+              </Link>
+            ))}
+            <div className="h-px bg-slate-200 my-1" />
+            <button onClick={handleSignOut} className="h-12 px-4 rounded-xl text-red-600 font-semibold hover:bg-red-50 flex items-center gap-3">
+              <LogOut className="size-5" /> ออกจากระบบ
             </button>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 md:pt-12 pb-24 relative z-10">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-8 md:pt-10 pb-24 relative z-10">
         {children}
       </main>
     </div>

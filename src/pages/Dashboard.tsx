@@ -1,27 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutDashboard, Plus, FileText, User, Sparkles, LogOut, Activity, Menu, X, ArrowRight, BarChart3, Users, Loader2 } from 'lucide-react';
+import { Map, Plus, FileText, Sparkles, Activity, ArrowRight, BarChart3, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useNavigate, Link } from 'react-router-dom';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { useAdmin } from '@/hooks/useAdmin';
+import { buttonVariants } from '@/components/ui/button';
+import DotGrid from '@/components/DotGrid';
+import TiltCard from '@/components/TiltCard';
+import { CountUp, SpotlightCard, Reveal, StarBorder, ShinyText, Magnet } from '@/components/ReactBitsKit';
 import { fetchUserArticles, Article } from '@/lib/articles';
 import AppLayout from '@/components/AppLayout';
-import { motion } from 'framer-motion';
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState<any>(null);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const { isAdmin } = useAdmin();
+  const [recent, setRecent] = useState<Article[]>([]);
   const [stats, setStats] = useState({ total: 0, completed: 0 });
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user }, error }) => {
       if (user) {
         setUser(user);
-        loadStats();
+        loadStats(user.id);
       } else {
         navigate('/');
       }
@@ -36,11 +34,11 @@ export default function Dashboard() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
-  const loadStats = async () => {
+  const loadStats = async (uid: string) => {
     try {
       const dbArticles = await fetchUserArticles();
       let localArticles: Article[] = [];
-      const localData = localStorage.getItem(`campaign_config_${user?.id}_generatedArticles`);
+      const localData = localStorage.getItem(`campaign_config_${uid}_generatedArticles`);
       if (localData) {
         const parsed = JSON.parse(localData);
         if (Array.isArray(parsed)) {
@@ -64,6 +62,7 @@ export default function Dashboard() {
         }
       });
 
+      setRecent([...merged].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 5));
       setStats({
         total: merged.length,
         completed: merged.filter(a => a.status === 'Completed' || a.status === 'Published').length
@@ -73,128 +72,125 @@ export default function Dashboard() {
     }
   };
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-  };
+  const name = user?.email?.split('@')[0] || 'คุณ';
+  const steps = [
+    { done: true, label: 'เข้าสู่ระบบ', to: '/dashboard' },
+    { done: stats.total > 0, label: 'สร้างแคมเปญและเจนบทความแรก', to: '/campaign/new' },
+    { done: stats.completed > 0, label: 'เปิดบทความและส่งออก Word', to: '/articles' },
+  ];
+  const doneCount = steps.filter(x => x.done).length;
+  const fmt = (d: string) => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 
   return (
     <AppLayout user={user}>
-      <div className="w-full relative z-10">
-        
-        {/* Hero Section */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="mb-12 relative"
-        >
-          <div className="absolute inset-0 bg-gradient-to-r from-emerald-500 to-teal-400 rounded-[2rem] transform -rotate-1 opacity-20 blur-lg"></div>
-          <div className="relative bg-white border border-slate-100 rounded-[2.5rem] p-8 sm:p-12 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-8 overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>
-            
-            <div className="relative z-10 text-center sm:text-left">
-              <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none px-4 py-1.5 mb-6 text-sm font-medium inline-flex items-center gap-2">
-                <Sparkles className="w-4 h-4" /> AI Content Generator 
-              </Badge>
-              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 mb-4 leading-tight">
-                เริ่มต้นสร้างเนื้อหา <br/><span className="text-emerald-600">ให้เหนือกว่าคู่แข่ง</span>
-              </h1>
-              <p className="text-lg text-slate-500 max-w-lg mb-8">
-                เขียนบทความ SEO ที่ติดหน้าแรก Google ได้ง่ายๆ ภายในไม่กี่นาทีด้วยระบบ AI ของ CipherTheSeo
-              </p>
-              
-              <Link to="/campaign/new" className="inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-2xl px-8 py-4 text-lg shadow-[0_0_30px_rgba(16,185,129,0.3)] hover:shadow-[0_0_40px_rgba(16,185,129,0.5)] transition-all hover:-translate-y-1 gap-3">
-                <Plus className="w-6 h-6" /> สร้างแคมเปญใหม่
-              </Link>
-            </div>
-            
-            <div className="relative z-10 hidden md:block">
-               <div className="w-64 h-64 bg-emerald-50 border-8 border-white rounded-[3rem] shadow-xl shadow-emerald-900/5 rotate-6 flex items-center justify-center">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="w-16 h-16 bg-white rounded-2xl shadow-sm flex items-center justify-center">
-                      <FileText className="w-8 h-8 text-emerald-400" />
-                    </div>
-                    <div className="w-16 h-16 bg-white rounded-2xl shadow-sm flex items-center justify-center">
-                      <BarChart3 className="w-8 h-8 text-teal-400" />
-                    </div>
-                    <div className="w-16 h-16 bg-white rounded-2xl shadow-sm flex items-center justify-center">
-                      <Activity className="w-8 h-8 text-emerald-500" />
-                    </div>
-                    <div className="w-16 h-16 bg-emerald-600 rounded-2xl shadow-sm flex items-center justify-center">
-                      <Sparkles className="w-8 h-8 text-white" />
-                    </div>
-                  </div>
-               </div>
-            </div>
+      <div className="w-full relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Hero */}
+        <section className="lg:col-span-8 relative overflow-hidden rounded-2xl bg-[#0B8A62] text-white p-8 sm:p-10">
+          <div className="absolute inset-0"><DotGrid dotSize={3} gap={22} baseColor="#2f9f7a" activeColor="#ffffff" proximity={120} tension={0} clickShock={false} glow={0.3} /></div>
+          <div className="relative pointer-events-none [&_a]:pointer-events-auto">
+          <p className="text-sm font-medium text-white/80 mb-3">สวัสดี {name}</p>
+          <h1 className="font-heading text-3xl sm:text-4xl font-bold tracking-tight leading-[1.25] mb-4 max-w-xl">
+            วันนี้อยากเขียนบทความเรื่องอะไร
+          </h1>
+          <p className="text-base text-white/85 mb-7 max-w-lg">ใส่คีย์เวิร์ดครั้งเดียว ระบบร่างบทความพร้อมภาพให้ทั้งชุด</p>
+          <div className="flex flex-wrap gap-3">
+            <Magnet><StarBorder color="#ffffff"><Link to="/campaign/new" className="inline-flex h-12 items-center gap-2 rounded-[0.6rem] bg-white px-6 text-base font-semibold text-[#0B6B4C] hover:bg-[#E6F4EE] transition-colors">
+              <Plus className="size-5" /> <span className="rb-shiny [--shine-base:#0B6B4C] [--shine-hi:#34d399]">สร้างแคมเปญใหม่</span>
+            </Link></StarBorder></Magnet>
+            <Link to="/articles" className="inline-flex h-12 items-center gap-2 rounded-lg px-5 text-base font-semibold text-white border border-white/40 hover:bg-white/10 transition-colors">
+              ดูบทความทั้งหมด <ArrowRight className="size-4" />
+            </Link>
           </div>
-        </motion.div>
-
-        {/* Bento Grid layout */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6"
-        >
-          {/* Card 1 */}
-          <div className="bg-white border border-slate-100 rounded-[2rem] p-8 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-            <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity">
-               <FileText className="w-24 h-24 text-emerald-600 -rotate-12" />
-            </div>
-            <h3 className="text-slate-500 font-medium mb-2 relative z-10">แคมเปญของคุณ</h3>
-            <div className="text-5xl font-black text-slate-800 mb-4 relative z-10">1</div>
-            <div className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full relative z-10">
-              <Activity className="w-4 h-4" /> แคมเปญเริ่มต้น
-            </div>
           </div>
+        </section>
 
-          {/* Card 2 */}
-          <div className="bg-white border border-slate-100 rounded-[2rem] p-8 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-            <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity">
-               <BarChart3 className="w-24 h-24 text-emerald-600 -rotate-12" />
-            </div>
-            <h3 className="text-slate-500 font-medium mb-2 relative z-10">บทความที่สร้างสำเร็จ</h3>
-            <div className="text-5xl font-black text-slate-800 mb-4 relative z-10">{stats.completed}</div>
-            <div className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full relative z-10">
-              <Sparkles className="w-4 h-4" /> เนื้อหาในระบบ
-            </div>
-          </div>
-
-          {/* Card 3 - Uploaded */}
-          <div className="bg-slate-900 border border-slate-800 rounded-[2rem] p-8 shadow-lg shadow-slate-900/20 hover:shadow-xl relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2"></div>
-            <h3 className="text-slate-400 font-medium mb-2 relative z-10">ส่งออก / อัปโหลด</h3>
-            <div className="text-5xl font-black text-white mb-4 relative z-10">0</div>
-            <div className="inline-flex items-center gap-1 text-sm font-medium text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full relative z-10 border border-emerald-500/20">
-              <ArrowRight className="w-4 h-4" /> รอการส่งออก
-            </div>
-          </div>
-
-          {/* Large Area: Recent Activity */}
-          <div className="md:col-span-3 bg-white border border-slate-100 rounded-[2.5rem] p-8 sm:p-10 shadow-sm mt-2">
-            <div className="flex items-center justify-between mb-8">
+        {/* สถิติ */}
+        <section className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-5" aria-label="สถิติ">
+          {[
+            { label: 'บทความทั้งหมด', value: stats.total, icon: BarChart3, tone: 'bg-[#E6F4EE] text-[#0B6B4C]' },
+            { label: 'สร้างสำเร็จ', value: stats.completed, icon: CheckCircle2, tone: 'bg-[#E6F4EE] text-[#0B6B4C]' },
+          ].map(c => (
+            <TiltCard key={c.label} max={5} className="plate rounded-3xl p-6 flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-slate-900 tracking-tight">กิจกรรมล่าสุด</h2>
-                <p className="text-slate-500 mt-1">บทความใหม่ล่าสุดที่คุณมอบหมายให้ AI สร้าง</p>
+                <p className="text-sm font-medium text-slate-500">{c.label}</p>
+                <p className="mt-1 text-5xl font-heading font-bold text-slate-900"><CountUp to={c.value} /></p>
               </div>
-              <Link to="/articles" className="hidden sm:flex items-center gap-2 text-emerald-600 font-semibold hover:text-emerald-700 hover:bg-emerald-50 px-4 py-2 rounded-xl transition-colors">
-                ดูทั้งหมด <ArrowRight className="w-4 h-4" />
-              </Link>
+              <span className={`size-12 rounded-2xl flex items-center justify-center ${c.tone}`}><c.icon className="size-5" /></span>
+            </TiltCard>
+          ))}
+        </section>
+
+        {/* ทางลัด */}
+        {[
+          { to: '/campaign/new', icon: Plus, title: 'สร้างแคมเปญ', desc: 'ใส่คีย์เวิร์ดแล้วเจนบทความเป็นชุด', grad: 'bg-[#E6F4EE] text-[#0B6B4C]' },
+          { to: '/articles', icon: FileText, title: 'บทความของฉัน', desc: 'ดู แก้ไข และส่งออก Word', grad: 'bg-[#E6F4EE] text-[#0B6B4C]' },
+          { to: '/topical-map', icon: Map, title: 'Topical Map', desc: 'วางแผนหัวข้อทั้งเว็บไซต์', grad: 'bg-[#E6F4EE] text-[#0B6B4C]' },
+        ].map(t => (
+          <SpotlightCard as={Link} key={t.to} to={t.to} glow="rgb(11 138 98 / 0.14)" className="lg:col-span-4 plate rounded-3xl p-5 flex items-center gap-4 group hover:-translate-y-1 transition-transform">
+            <span className={`size-14 shrink-0 rounded-xl flex items-center justify-center ${t.grad}`}>
+              <t.icon className="size-6" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-heading text-lg font-semibold text-slate-900">{t.title}</span>
+              <span className="block text-sm text-slate-500 truncate">{t.desc}</span>
+            </span>
+            <ArrowRight className="size-5 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-1 transition" />
+          </SpotlightCard>
+        ))}
+
+        {/* บทความล่าสุด */}
+        <section className="lg:col-span-8 plate rounded-3xl p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-4 mb-5">
+            <div>
+              <h2 className="font-heading text-xl font-bold text-slate-900">บทความล่าสุด</h2>
+              <p className="text-sm text-slate-500 mt-0.5">5 รายการล่าสุดที่ AI สร้างให้คุณ</p>
             </div>
-            
-            <div className="text-center py-20 px-4 border-2 border-dashed border-slate-100 rounded-[2rem] bg-slate-50/50">
-                <div className="w-20 h-20 bg-white shadow-sm rounded-3xl mx-auto flex items-center justify-center mb-6">
-                  <Activity className="w-8 h-8 text-slate-300" />
-                </div>
-                <h3 className="text-xl font-semibold text-slate-800 mb-2">ยังไม่มีประวัติการทำงาน</h3>
-                <p className="text-base text-slate-500 mb-8 max-w-md mx-auto">เริ่มต้นแคมเปญแรกของคุณเพื่อให้ระบบ AI เริ่มร่างเนื้อหาคุณภาพสูง</p>
-                <Link to="/campaign/new" className={buttonVariants({ variant: "default", className: "bg-slate-900 hover:bg-slate-800 text-white shadow-md rounded-2xl px-8 h-12 text-base font-semibold" })}>
-                  <Plus className="w-5 h-5 mr-2" /> เริ่มสร้างตอนนี้เลย
-                </Link>
-            </div>
+            <Link to="/articles" className={buttonVariants({ variant: 'outline', className: 'shrink-0' })}>ดูทั้งหมด <ArrowRight className="size-4" /></Link>
           </div>
-        </motion.div>
-        </div>
+          {recent.length === 0 ? (
+            <div className="well rounded-2xl text-center py-12 px-4">
+              <div className="size-14 rounded-2xl bg-white border border-slate-200 mx-auto flex items-center justify-center mb-4"><Activity className="size-6 text-slate-400" /></div>
+              <h3 className="text-lg font-semibold text-slate-900 mb-1">ยังไม่มีบทความ</h3>
+              <p className="text-slate-500 mb-6">สร้างแคมเปญแรกเพื่อให้ AI เริ่มร่างบทความ</p>
+              <Link to="/campaign/new" className={buttonVariants({ size: 'lg' })}><Plus className="size-5" /> เริ่มสร้างแคมเปญ</Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {recent.map((a, i) => (
+                <Reveal as="li" key={a.id} delay={i * 0.07}>
+                  <Link to={`/article/${a.id}`} className="flex items-center gap-4 py-3.5 px-2 -mx-2 rounded-xl hover:bg-slate-50 transition-colors group">
+                    <span className="size-10 shrink-0 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center"><FileText className="size-4" /></span>
+                    <span className="min-w-0 flex-1 font-medium text-slate-900 truncate">{a.title || 'ไม่มีชื่อ'}</span>
+                    <span className="hidden sm:flex items-center gap-1.5 text-sm text-slate-400 shrink-0"><Clock className="size-3.5" />{fmt(a.created_at)}</span>
+                    <ArrowRight className="size-4 text-slate-300 group-hover:text-emerald-600 transition" />
+                  </Link>
+                </Reveal>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* เริ่มต้นใช้งาน */}
+        <section className="lg:col-span-4 plate rounded-3xl p-6 sm:p-8">
+          <div className="flex items-baseline justify-between mb-1">
+            <h2 className="font-heading text-xl font-bold text-slate-900">เริ่มต้นใช้งาน</h2>
+            <span className="text-sm font-semibold text-emerald-700">{doneCount}/{steps.length}</span>
+          </div>
+          <div className="h-2 rounded-full bg-slate-100 overflow-hidden mb-5">
+            <div className="h-full rounded-full bg-[#0B8A62] transition-all duration-700" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          </div>
+          <ul className="space-y-1">
+            {steps.map(x => (
+              <li key={x.label}>
+                <Link to={x.to} className="flex items-center gap-3 py-2.5 px-2 -mx-2 rounded-xl hover:bg-slate-50 transition-colors">
+                  {x.done ? <CheckCircle2 className="size-5 text-emerald-600 shrink-0" /> : <Circle className="size-5 text-slate-300 shrink-0" />}
+                  <span className={`text-sm ${x.done ? 'text-slate-400 line-through' : 'text-slate-700 font-medium'}`}>{x.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </AppLayout>
   );
 }

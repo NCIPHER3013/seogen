@@ -32,10 +32,10 @@ const Slider = React.forwardRef<
             width: 20px;
             height: 20px;
             background: #ffffff;
-            border: 2px solid #9333ea;
+            border: 2px solid #0b8a62;
             border-radius: 50%;
             cursor: grab;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 0 rgba(15,27,46,0.22), 0 4px 8px rgba(15,27,46,0.22);
             transition: all 0.15s ease-in-out;
           }
           .native-slider::-webkit-slider-thumb:hover {
@@ -50,10 +50,10 @@ const Slider = React.forwardRef<
             width: 20px;
             height: 20px;
             background: #ffffff;
-            border: 2px solid #9333ea;
+            border: 2px solid #0b8a62;
             border-radius: 50%;
             cursor: grab;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 0 rgba(15,27,46,0.22), 0 4px 8px rgba(15,27,46,0.22);
             transition: all 0.15s ease-in-out;
           }
           .native-slider::-moz-range-thumb:hover {
@@ -74,10 +74,10 @@ const Slider = React.forwardRef<
         step={step}
         value={currentVal}
         onChange={handleChange}
-        className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:ring-offset-2 native-slider"
+        className="w-full h-2.5 bg-slate-200 rounded-full  appearance-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 native-slider"
         {...props}
         style={{
-          background: `linear-gradient(to right, #9333ea 0%, #9333ea ${percentage}%, #e2e8f0 ${percentage}%, #e2e8f0 100%)`
+          background: `linear-gradient(to right, #0b8a62 0%, #0b8a62 ${percentage}%, #d9dfeb ${percentage}%, #d9dfeb 100%)`
         }}
       />
     </div>

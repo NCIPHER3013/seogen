@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Settings2, FileText, Image as ImageIcon, Link as LinkIcon, 
   ChevronRight, LayoutDashboard, Feather, Sparkles, Plus, X, User,
-  Search, PlaySquare, Video, SearchCode, Edit3, Trash2, Loader2,
+  Search, PlaySquare, Video, SearchCode, Edit3, Trash2, Loader2, Copy, GripVertical, ChevronUp, ChevronDown,
   AlignLeft, List, BookOpen, Type, Layout, ExternalLink,
   MoreHorizontal, Eye, Send, Newspaper, Youtube, Menu,
   Users, BarChart3, UploadCloud, CheckCircle2, Hash, RefreshCw, Download
@@ -199,6 +199,96 @@ const InlineTagInput = ({ tags, setTags, placeholder, buttonText, maxTags = 10 }
         </Button>
       </div>
       <p className="text-xs text-slate-500">{tags.length} / {maxTags} items</p>
+    </div>
+  );
+};
+
+// ตัวแก้โครงหัวข้อ: เรียงลำดับได้ (ลากหรือปุ่มลูกศร), เลือกระดับ H2/H3, แก้ข้อความในแถวได้ทันที
+// เก็บเป็น string[] เดิม: หัวข้อ H3 ขึ้นต้นด้วย "### " ส่วน H2 เก็บเป็นข้อความเปล่าๆ
+const OUTLINE_SUGGESTIONS = ['บทนำ', 'คืออะไร', 'ข้อดี', 'วิธีเลือกซื้อ', 'ข้อควรระวัง', 'ราคา', 'คำถามที่พบบ่อย', 'สรุป'];
+const OutlineEditor = ({ items, setItems, max = 20 }: { items: string[]; setItems: (t: string[]) => void; max?: number }) => {
+  const [draft, setDraft] = useState('');
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [overIdx, setOverIdx] = useState<number | null>(null);
+  const isH3 = (t: string) => t.startsWith('### ');
+  const textOf = (t: string) => (isH3(t) ? t.slice(4) : t);
+  const make = (text: string, h3: boolean) => (h3 ? `### ${text}` : text);
+  const update = (i: number, next: string) => { const c = [...items]; c[i] = next; setItems(c); };
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= items.length || from === to) return;
+    const c = [...items]; const [x] = c.splice(from, 1); c.splice(to, 0, x); setItems(c);
+  };
+  const add = (text: string) => {
+    const t = text.trim();
+    if (!t || items.length >= max || items.some(i => textOf(i) === t)) return;
+    setItems([...items, t]); setDraft('');
+  };
+  let h2n = 0;
+  return (
+    <div className="space-y-4">
+      {items.length === 0 ? (
+        <div className="rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 px-5 py-6 text-center">
+          <p className="font-semibold text-slate-800">ยังไม่ได้กำหนดหัวข้อ</p>
+          <p className="text-sm text-slate-500 mt-1">AI จะวางโครงให้เองโดยอัตโนมัติ หรือเลือกหัวข้อที่ใช้บ่อยด้านล่างเพื่อเริ่มต้น</p>
+        </div>
+      ) : (
+        <ol className="space-y-2">
+          {items.map((it, i) => {
+            const h3 = isH3(it);
+            if (!h3) h2n += 1;
+            return (
+              <li
+                key={i}
+                draggable
+                onDragStart={() => setDragIdx(i)}
+                onDragOver={(e) => { e.preventDefault(); setOverIdx(i); }}
+                onDragEnd={() => { setDragIdx(null); setOverIdx(null); }}
+                onDrop={() => { if (dragIdx !== null) move(dragIdx, i); setDragIdx(null); setOverIdx(null); }}
+                className={`group flex items-center gap-2 rounded-xl border bg-white pl-1.5 pr-2 py-1.5 transition ${h3 ? 'ml-8' : ''} ${overIdx === i && dragIdx !== null && dragIdx !== i ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-200'} ${dragIdx === i ? 'opacity-40' : ''}`}
+              >
+                <span className="cursor-grab active:cursor-grabbing text-slate-300 group-hover:text-slate-500 px-1" title="ลากเพื่อเรียงลำดับ"><GripVertical className="w-4 h-4" /></span>
+                <button
+                  type="button"
+                  onClick={() => update(i, make(textOf(it), !h3))}
+                  title="สลับระหว่างหัวข้อหลัก (H2) และหัวข้อย่อย (H3)"
+                  className={`shrink-0 h-7 min-w-9 rounded-md px-2 text-xs font-bold ${h3 ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-700'}`}
+                >{h3 ? 'H3' : 'H2'}</button>
+                <input
+                  value={textOf(it)}
+                  onChange={(e) => update(i, make(e.target.value, h3))}
+                  className="flex-1 min-w-0 bg-transparent text-[15px] font-medium text-slate-900 outline-none px-1 py-1.5 rounded focus:bg-slate-50"
+                  aria-label={`หัวข้อที่ ${i + 1}`}
+                />
+                <span className="flex items-center opacity-60 group-hover:opacity-100 transition">
+                  <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} className="p-1.5 text-slate-500 hover:text-slate-900 disabled:opacity-20" title="เลื่อนขึ้น"><ChevronUp className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => move(i, i + 1)} disabled={i === items.length - 1} className="p-1.5 text-slate-500 hover:text-slate-900 disabled:opacity-20" title="เลื่อนลง"><ChevronDown className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => setItems(items.filter((_, k) => k !== i))} className="p-1.5 text-slate-400 hover:text-red-600" title="ลบหัวข้อ"><Trash2 className="w-4 h-4" /></button>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <div className="flex gap-2">
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(draft); } }}
+          placeholder={items.length >= max ? `ครบ ${max} หัวข้อแล้ว` : 'พิมพ์หัวข้อ แล้วกด Enter เพื่อเพิ่ม'}
+          disabled={items.length >= max}
+          className="well flex-1 h-11 rounded-lg px-3.5 text-sm"
+        />
+        <Button type="button" onClick={() => add(draft)} disabled={!draft.trim() || items.length >= max} className="h-11"><Plus className="w-4 h-4" /> เพิ่ม</Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-slate-500 mr-1">เพิ่มด่วน:</span>
+        {OUTLINE_SUGGESTIONS.filter(sg => !items.some(i => textOf(i) === sg)).map(sg => (
+          <button key={sg} type="button" onClick={() => add(sg)} disabled={items.length >= max} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 hover:border-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 transition disabled:opacity-40">+ {sg}</button>
+        ))}
+        <span className="ml-auto text-xs text-slate-400 tabular-nums">{items.length}/{max}</span>
+      </div>
     </div>
   );
 };
@@ -1133,6 +1223,26 @@ export default function CampaignSetup() {
     }
   };
 
+  // เปิดบทความในแท็บใหม่ (เปิดแท็บเปล่าทันทีตอนคลิกเพื่อไม่ให้เบราว์เซอร์บล็อก แล้วค่อยบันทึกและพาไปหน้าแก้ไข)
+  const openGeneratedInNewTab = async () => {
+    if (!generatedArticle) return;
+    const tab = window.open('', '_blank');
+    try {
+      let articleId = generatedArticle.id;
+      const saved = await saveArticle(generatedArticle.title, generatedArticle.content, 'Completed', articleId?.startsWith('temp_') ? undefined : articleId, generatedArticle.keyword, generatedArticle.language);
+      if (saved) {
+        articleId = saved.id;
+        setGeneratedArticles(prev => prev.map(a => a.id === generatedArticle.id ? { ...a, id: saved.id } : a));
+      }
+      const url = `${window.location.origin}/article/${articleId}`;
+      if (tab) tab.location.href = url; else window.open(url, '_blank');
+    } catch (e) {
+      console.error('Save before open failed:', e);
+      tab?.close();
+      notify('เปิดบทความไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+  };
+
   const startGenerating = (input: ArticleItem) => {
     // Only queue if not already queued
     if (generatingQueue.some(item => item.id === input.id)) return;
@@ -1176,6 +1286,8 @@ export default function CampaignSetup() {
   // Edit Row State
   const [editingItem, setEditingItem] = useState<ArticleItem | null>(null);
   const [activeModalTab, setActiveModalTab] = useState('details');
+  const editingId = editingItem?.id;
+  useEffect(() => { if (editingId) setActiveModalTab('details'); }, [editingId]);
 
   const saveOverrides = () => {
     if (!editingItem) return;
@@ -1193,75 +1305,41 @@ export default function CampaignSetup() {
 
   return (
     <AppLayout user={user}>
-      <div className="flex-1 w-full bg-[#f8fafc] overflow-hidden min-h-[calc(100vh-4rem)]">
+      <div className="flex-1 w-full overflow-hidden min-h-[calc(100vh-4rem)]">
         
         {/* Main Content Area */}
         <main className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 lg:p-10 relative z-10 h-full hide-scrollbar">
           <div className="max-w-[1400px] mx-auto w-full space-y-6">
             
-            {/* Header Bento Card */}
-            <div className="bg-white rounded-[2rem] p-8 sm:p-10 shadow-sm border border-slate-100/60 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden group hover:shadow-md transition-all duration-500">
-                <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-emerald-100/40 to-teal-50/40 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 transition-transform duration-700 group-hover:scale-110"></div>
-                
-                <div className="relative z-10">
-                  <div className="flex flex-wrap items-center gap-4 mb-3">
-                    <div className="bg-emerald-50 p-2.5 rounded-2xl text-emerald-600 shadow-sm border border-emerald-100/50">
-                      <Sparkles className="w-6 h-6" />
-                    </div>
-                    <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">แคมเปญอัตโนมัติ</h1>
-                    <Badge variant="secondary" className="font-semibold text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-xl border border-slate-200/50 shadow-sm">Default Campaign</Badge>
-                  </div>
-                  <p className="text-[15px] text-slate-500 font-medium flex items-center gap-2.5">
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                    </span>
-                    ระบบสแตนด์บายพร้อมทำงาน • อัปเดตล่าสุดเมื่อสักครู่
-                  </p>
-                </div>
-                
-                <div className="flex flex-wrap w-full md:w-auto gap-3 relative z-10">
-                  <Button variant="outline" className="h-12 rounded-2xl bg-white/80 backdrop-blur-md border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-sm transition-all font-semibold px-5">
-                    <FileText className="w-4 h-4 mr-2 text-slate-400" /> คู่มือการใช้งาน
-                  </Button>
-                  <Button variant="outline" className="h-12 rounded-2xl bg-white/80 backdrop-blur-md border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-sm transition-all font-semibold px-5">
-                    <PlaySquare className="w-4 h-4 mr-2 text-slate-400" /> วิดีโอสอน
-                  </Button>
-                </div>
-            </div>
-
-            {/* Action Area Bento */}
-            <div className="mb-6 flex flex-col md:flex-row items-center justify-between bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100/60 relative overflow-hidden group hover:shadow-md transition-all">
-              <div className="absolute -left-12 -top-12 w-40 h-40 bg-emerald-50 rounded-full blur-3xl opacity-50 group-hover:scale-125 transition-transform duration-700"></div>
-              <div className="flex items-center gap-5 relative z-10 w-full md:w-auto mb-4 md:mb-0">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-50 flex items-center justify-center flex-shrink-0 border border-emerald-100 shadow-inner">
-                  <Search className="w-6 h-6 text-emerald-600" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-lg">คีย์เวิร์ดตั้งต้น</h3>
-                  <p className="text-sm text-slate-500 font-medium">เพิ่มคีย์เวิร์ดเป้าหมายเพื่อสร้างบทความ SEO</p>
-                </div>
+            {/* หัวหน้า: ชื่อ + ปุ่มหลักอยู่บรรทัดเดียว */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">แคมเปญบทความ</h1>
+                <p className="mt-1 text-sm text-slate-500 flex items-center gap-2">
+                  <span className="size-2 rounded-full bg-emerald-500" /> พร้อมทำงาน · เพิ่มคีย์เวิร์ดแล้วเลือกสร้างบทความได้เลย
+                </p>
               </div>
-              <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-                <DialogTrigger className="w-full md:w-auto bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-full shadow-[0_10px_40px_-10px_rgba(16,185,129,0.5)] px-8 h-14 font-bold flex items-center justify-center gap-2 relative z-10 hover:-translate-y-1 hover:scale-105 transition-all duration-300">
-                  <Plus className="w-6 h-6" /> เพิ่มคีย์เวิร์ดเป้าหมาย
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" className="h-11 text-slate-600"><FileText className="w-4 h-4" /> คู่มือ</Button>
+                <Button variant="ghost" className="h-11 text-slate-600"><PlaySquare className="w-4 h-4" /> วิดีโอสอน</Button>
+                <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+                <DialogTrigger className="key bg-primary text-white rounded-xl px-5 h-11 font-bold inline-flex items-center justify-center gap-2">
+                  <Plus className="w-5 h-5" /> เพิ่มคีย์เวิร์ด
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[700px] gap-0 !p-0 overflow-hidden bg-white/70 backdrop-blur-3xl border border-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.2)] rounded-[2.5rem]">
+                <DialogContent className="sm:max-w-[700px] gap-0 !p-0 sm:!p-0 overflow-hidden bg-white rounded-3xl">
                   
                   <div className="p-10 pb-6 relative overflow-hidden">
                     {/* Decorative glow */}
-                    <div className="absolute -top-24 -right-24 w-48 h-48 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none"></div>
-                    <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-teal-400/20 rounded-full blur-3xl pointer-events-none"></div>
                     
                     <div className="relative z-10">
-                      <h2 className="text-4xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-br from-slate-900 to-slate-500 mb-2">เพิ่มคีย์เวิร์ด SEO</h2>
+                      <h2 className="text-4xl font-bold tracking-tight mb-2">เพิ่มคีย์เวิร์ด SEO</h2>
                       <p className="text-base font-medium text-slate-500">พิมพ์คีย์เวิร์ดที่คุณต้องการ หรืออัปโหลดไฟล์เพื่อให้ระบบจัดการให้</p>
                     </div>
                   </div>
                   
                   <Tabs defaultValue="manual" className="w-full flex flex-col relative z-10">
                     <div className="px-10 pb-2">
-                      <TabsList className="bg-slate-900/5 p-1.5 gap-2 rounded-[1.25rem] inline-flex w-full sm:w-auto shadow-inner">
+                      <TabsList className="bg-slate-900/5 p-1.5 gap-2 rounded-2xl inline-flex w-full sm:w-auto shadow-inner">
                         <TabsTrigger value="manual" className="flex-1 sm:flex-none data-[state=active]:bg-white data-[state=active]:shadow-md rounded-xl py-3 px-8 font-bold text-slate-500 data-[state=active]:text-slate-900 transition-all duration-300">
                           กรอกเอง
                         </TabsTrigger>
@@ -1274,7 +1352,7 @@ export default function CampaignSetup() {
                     <TabsContent value="manual" className="p-10 pt-4 m-0 border-none outline-none max-h-[50vh] overflow-y-auto hide-scrollbar">
                       <div className="space-y-5">
                         {pendingInputs.map((item, index) => (
-                          <div key={item.id} className="flex gap-4 items-center group relative bg-white/50 hover:bg-white rounded-[1.5rem] p-2 pr-4 transition-all duration-300 shadow-sm border border-white hover:shadow-md">
+                          <div key={item.id} className="flex gap-4 items-center group relative bg-white/50 hover:bg-white rounded-2xl p-2 pr-4 transition-all duration-300 shadow-sm border border-white hover:shadow-md">
                             <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center shrink-0 ml-2 shadow-inner">
                               <span className="text-emerald-700 font-bold text-sm">{index + 1}</span>
                             </div>
@@ -1307,50 +1385,51 @@ export default function CampaignSetup() {
                         <Button 
                           variant="ghost" 
                           onClick={handleAddField}
-                          className="w-full text-emerald-600 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-700 h-16 font-extrabold rounded-[1.5rem] mt-4 transition-all border border-emerald-100 border-dashed"
+                          className="w-full text-emerald-600 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-700 h-16 font-extrabold rounded-2xl mt-4 transition-all border border-emerald-100 border-dashed"
                         >
                           <Plus className="w-6 h-6 mr-2" /> เพิ่มช่องคีย์เวิร์ด
                         </Button>
                       </div>
                     </TabsContent>
                     <TabsContent value="import" className="p-10 pt-4 m-0">
-                      <div className="flex flex-col items-center justify-center py-16 text-slate-500 border-2 border-dashed border-slate-200 rounded-[2rem] bg-white/40 hover:bg-white/80 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-500/10 transition-all cursor-pointer group">
+                      <div className="flex flex-col items-center justify-center py-16 text-slate-500 border-2 border-dashed border-slate-200 rounded-3xl bg-white/40 hover:bg-white/80 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-500/10 transition-all cursor-pointer group">
                         <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-lg shadow-slate-200/50 mb-6 group-hover:scale-110 group-hover:bg-emerald-50 transition-all duration-300">
                           <UploadCloud className="w-10 h-10 text-emerald-500 group-hover:animate-bounce" />
                         </div>
-                        <h4 className="text-2xl font-black text-slate-900 mb-2">ลากไฟล์ CSV มาวางที่นี่</h4>
+                        <h4 className="text-2xl font-bold text-slate-900 mb-2">ลากไฟล์ CSV มาวางที่นี่</h4>
                         <p className="text-base font-medium text-slate-500">หรือคลิกเพื่อเลือกไฟล์จากคอมพิวเตอร์ของคุณ</p>
                       </div>
                     </TabsContent>
                   </Tabs>
 
-                  <div className="px-10 py-6 m-0 border-t border-white/40 bg-white/60 backdrop-blur-xl flex justify-between items-center z-20 relative rounded-b-[2.5rem]">
+                  <div className="px-10 py-6 m-0 border-t border-white/40 bg-white/60 flex justify-between items-center z-20 relative rounded-b-[2.5rem]">
                     <span className="text-sm font-bold text-slate-400">Total: {pendingInputs.filter(p => p.keyword.trim() !== '').length} keywords</span>
                     <div className="flex gap-4">
                       <Button variant="ghost" onClick={() => setIsAddModalOpen(false)} className="rounded-2xl font-bold hover:bg-slate-200/50 text-slate-500 px-8 h-14">ยกเลิก</Button>
-                      <Button onClick={handleAddKeyword} className="bg-slate-900 hover:bg-slate-800 text-white rounded-2xl shadow-[0_10px_20px_-10px_rgba(0,0,0,0.5)] font-bold px-10 h-14 transition-all hover:scale-105">สร้างบทความเลย</Button>
+                      <Button onClick={handleAddKeyword} className="bg-slate-900 hover:bg-slate-800 text-white rounded-2xl shadow-sm font-bold px-10 h-14 transition-all hover:scale-105">สร้างบทความเลย</Button>
                     </div>
                   </div>
                 </DialogContent>
               </Dialog>
+              </div>
             </div>
 
             {/* Campaign Tabs */}
             <Tabs value={activeTab} onValueChange={(val) => {
               setActiveTab(val);
             }} className="w-full space-y-6">
-              <div className="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-100/60 inline-flex w-full md:w-auto overflow-x-auto hide-scrollbar">
-                <TabsList className="bg-transparent h-auto p-0 flex space-x-1 min-w-max">
-                  <TabsTrigger value="inputs" className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-700 rounded-xl py-2.5 px-4 font-semibold text-slate-500 hover:text-slate-800 transition-all data-[state=active]:shadow-sm">
+              <div className="border-b border-slate-200 flex w-full overflow-x-auto overflow-y-hidden hide-scrollbar">
+                <TabsList className="bg-transparent shadow-none h-auto p-0 flex gap-1 min-w-max">
+                  <TabsTrigger value="inputs" className="rounded-none bg-transparent shadow-none border-0 border-b-2 border-transparent -mb-px py-3 px-4 font-semibold text-slate-500 hover:text-slate-900 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=active]:bg-transparent data-[state=active]:shadow-none">
                     คีย์เวิร์ด <Badge className="ml-2 bg-emerald-100/50 text-emerald-700 font-bold px-1.5 py-0 rounded-md border-0">{inputs.length}</Badge>
                   </TabsTrigger>
-                  <TabsTrigger value="generations" className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-700 rounded-xl py-2.5 px-4 font-semibold text-slate-500 hover:text-slate-800 transition-all data-[state=active]:shadow-sm">
+                  <TabsTrigger value="generations" className="rounded-none bg-transparent shadow-none border-0 border-b-2 border-transparent -mb-px py-3 px-4 font-semibold text-slate-500 hover:text-slate-900 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=active]:bg-transparent data-[state=active]:shadow-none">
                     ประวัติสร้าง <Badge className="ml-2 bg-emerald-100/50 text-emerald-700 font-bold px-1.5 py-0 rounded-md border-0">{generatedArticles.length + generatingQueue.length}</Badge>
                   </TabsTrigger>
-                  <TabsTrigger value="publications" className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-700 rounded-xl py-2.5 px-4 font-semibold text-slate-500 hover:text-slate-800 transition-all data-[state=active]:shadow-sm">
+                  <TabsTrigger value="publications" className="rounded-none bg-transparent shadow-none border-0 border-b-2 border-transparent -mb-px py-3 px-4 font-semibold text-slate-500 hover:text-slate-900 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=active]:bg-transparent data-[state=active]:shadow-none">
                     เผยแพร่ <Badge className="ml-2 bg-slate-100 text-slate-600 font-bold px-1.5 py-0 rounded-md border-0">0</Badge>
                   </TabsTrigger>
-                  <TabsTrigger value="configuration" className="data-[state=active]:bg-emerald-50 data-[state=active]:text-emerald-700 rounded-xl py-2.5 px-4 font-semibold text-slate-500 hover:text-slate-800 transition-all data-[state=active]:shadow-sm">
+                  <TabsTrigger value="configuration" className="rounded-none bg-transparent shadow-none border-0 border-b-2 border-transparent -mb-px py-3 px-4 font-semibold text-slate-500 hover:text-slate-900 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=active]:bg-transparent data-[state=active]:shadow-none">
                     การตั้งค่า
                   </TabsTrigger>
                 </TabsList>
@@ -1358,129 +1437,64 @@ export default function CampaignSetup() {
 
               {/* Tab: Inputs */}
               <TabsContent value="inputs" className="outline-none">
-                {selectedInputIds.length > 0 && (
-                  <div className="bg-emerald-50 border border-emerald-900/50 rounded-xl p-3 mb-4 flex items-center justify-between animate-in fade-in slide-in-from-top-2">
-                    <span className="text-emerald-700 font-medium text-sm ml-2">เลือกแล้ว {selectedInputIds.length} รายการ</span>
-                    <Button 
-                      onClick={generateSelectedInputs}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-slate-900 font-medium shadow-lg shadow-slate-200/50 transition-all text-sm h-9 px-4 rounded-lg"
-                    >
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      สร้างบทความที่เลือก
-                    </Button>
+                {inputs.length === 0 ? (
+                  <div className="plate rounded-3xl px-6 py-16 flex flex-col items-center text-center">
+                    <div className="size-16 rounded-2xl bg-emerald-50 flex items-center justify-center mb-5"><SearchCode className="w-8 h-8 text-emerald-600" /></div>
+                    <h3 className="font-heading text-xl font-bold text-slate-900">เริ่มจากเพิ่มคีย์เวิร์ดแรก</h3>
+                    <p className="text-slate-500 mt-1 max-w-sm">พิมพ์คีย์เวิร์ดที่อยากให้ติดอันดับ หรืออัปโหลดไฟล์เป็นชุด แล้วระบบจะเขียนบทความให้</p>
+                    <Button onClick={() => setIsAddModalOpen(true)} size="lg" className="mt-6"><Plus className="w-5 h-5" /> เพิ่มคีย์เวิร์ด</Button>
                   </div>
-                )}
-                
-                {inputs.length > 0 && (
-                  <div className="flex items-center justify-end mb-4">
-                    <Button 
-                      variant="ghost" 
-                      size="sm"
-                      onClick={() => {
-                        if (selectedInputIds.length === inputs.length) {
-                          setSelectedInputIds([]);
-                        } else {
-                          setSelectedInputIds(inputs.map(i => i.id));
-                        }
-                      }}
-                      className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 text-xs font-bold px-3 h-8 rounded-lg transition-all"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                      {selectedInputIds.length === inputs.length && inputs.length > 0 ? 'ยกเลิกการเลือกทั้งหมด' : 'เลือกทั้งหมด'}
-                    </Button>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {inputs.length === 0 ? (
-                    <div className="col-span-full bg-white text-sm rounded-[2rem] border border-slate-100 shadow-sm p-12 flex flex-col items-center justify-center min-h-[400px]">
-                      <div className="flex flex-col items-center justify-center text-slate-500 space-y-6">
-                        <div className="w-24 h-24 rounded-3xl bg-emerald-50 flex items-center justify-center relative overflow-hidden group">
-                          <div className="absolute inset-0 bg-gradient-to-tr from-emerald-100 to-teal-50 opacity-50"></div>
-                          <SearchCode className="w-12 h-12 text-emerald-500 relative z-10" />
-                        </div>
-                        <div className="space-y-2 text-center">
-                          <h3 className="text-xl font-bold text-slate-900">ยังไม่มีข้อมูลคีย์เวิร์ด</h3>
-                          <p className="text-slate-500 max-w-sm mx-auto leading-relaxed font-medium">เพิ่มคีย์เวิร์ดตั้งต้นเพื่อเริ่มต้นสร้างบทความ SEO ที่สมบูรณ์แบบได้ทันที</p>
-                        </div>
-                      </div>
+                ) : (
+                  <div className="plate rounded-2xl overflow-hidden">
+                    <div className="flex items-center gap-3 px-4 py-3 bg-slate-50/80 border-b border-slate-200 text-sm">
+                      <Checkbox
+                        checked={selectedInputIds.length === inputs.length}
+                        onCheckedChange={(c) => setSelectedInputIds(c ? inputs.map(i => i.id) : [])}
+                        aria-label="เลือกทั้งหมด"
+                      />
+                      <span className="font-semibold text-slate-700">{selectedInputIds.length > 0 ? `เลือกแล้ว ${selectedInputIds.length} จาก ${inputs.length}` : `${inputs.length} คีย์เวิร์ด`}</span>
+                      <span className="ml-auto text-slate-500 hidden sm:inline">ติ๊กเลือกหลายรายการเพื่อสร้างพร้อมกัน</span>
                     </div>
-                  ) : (
-                    inputs.map((input, index) => {
-                      const isSelected = selectedInputIds.includes(input.id);
-                      return (
-                        <div 
-                          key={input.id} 
-                          className={`group bg-white rounded-3xl p-6 border ${isSelected ? 'border-emerald-500 shadow-lg shadow-emerald-500/10' : 'border-slate-100 shadow-sm hover:shadow-md'} transition-all relative overflow-hidden flex flex-col h-[280px]`}
-                        >
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-xs font-bold text-slate-500">
-                                {index + 1}
-                              </div>
-                              <Badge variant="secondary" className="font-medium bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-lg border-0">
-                                {(() => {
-                                  const activeLang = input.overrides?.language || language;
-                                  return activeLang === 'thai' ? 'TH' : 'EN';
-                                })()}
-                              </Badge>
-                            </div>
-                            <Checkbox 
+                    <ul className="divide-y divide-slate-100">
+                      {inputs.map((input) => {
+                        const isSelected = selectedInputIds.includes(input.id);
+                        const queued = generatingQueue.some(i => i.id === input.id);
+                        const activeLang = input.overrides?.language || language;
+                        const customized = !!input.overrides && Object.values(input.overrides).some(v => Array.isArray(v) ? v.length > 0 : !!v);
+                        return (
+                          <li key={input.id} className={`flex items-center gap-3 px-4 py-3 transition-colors ${isSelected ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}`}>
+                            <Checkbox
                               checked={isSelected}
-                              onCheckedChange={(checked) => {
-                                setSelectedInputIds(prev => 
-                                  checked ? [...prev, input.id] : prev.filter(id => id !== input.id)
-                                );
-                              }}
-                              className="border-slate-200 rounded-lg w-6 h-6 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600 shadow-sm" 
+                              onCheckedChange={(checked) => setSelectedInputIds(prev => checked ? [...prev, input.id] : prev.filter(id => id !== input.id))}
+                              aria-label={`เลือก ${input.keyword}`}
                             />
-                          </div>
-
-                          <div className="mb-auto">
-                            <h4 className="text-xl font-bold text-slate-900 mb-2 line-clamp-2 leading-tight">
-                              {input.keyword}
-                            </h4>
-                            {input.title && (
-                              <p className="text-sm font-medium text-slate-500 line-clamp-2">
-                                {input.title}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 mt-4">
-                            <Button 
-                              variant="ghost" 
-                              className={`flex-1 h-11 font-bold rounded-xl transition-all ${generatingQueue.some(i => i.id === input.id) ? 'bg-slate-50 text-slate-500' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800'}`}
-                              onClick={() => startGenerating(input)}
-                              disabled={generatingQueue.some(i => i.id === input.id)}
-                            >
-                              {generatingQueue.some(i => i.id === input.id) ? (
-                                <>
-                                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                  อยู่ในคิว...
-                                </>
-                              ) : (
-                                <>
-                                  <PlaySquare className="w-4 h-4 mr-2" />
-                                  สร้างบทความ
-                                </>
-                              )}
+                            <button type="button" onClick={() => setEditingItem(input)} className="min-w-0 flex-1 text-left rounded-lg">
+                              <span className="flex items-center gap-2">
+                                <span className="font-semibold text-slate-900 truncate">{input.keyword}</span>
+                                <span className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600">{activeLang === 'thai' ? 'TH' : 'EN'}</span>
+                                {customized && <span className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-700">ตั้งค่าเฉพาะ</span>}
+                              </span>
+                              <span className="block text-sm text-slate-500 truncate">{input.title || 'ให้ AI ตั้งชื่อให้อัตโนมัติ'}</span>
+                            </button>
+                            <Button variant="ghost" size="icon" className="size-9 text-slate-500" onClick={() => setEditingItem(input)} title="ตั้งค่าบทความนี้"><Edit3 className="w-4 h-4" /></Button>
+                            <Button variant="ghost" size="icon" className="size-9 text-slate-400 hover:text-red-600 hover:bg-red-50" onClick={() => removeInput(input.id)} title="ลบ"><Trash2 className="w-4 h-4" /></Button>
+                            <Button className="h-9 px-4 text-sm" onClick={() => startGenerating(input)} disabled={queued}>
+                              {queued ? <><Loader2 className="w-4 h-4 animate-spin" /> ในคิว</> : <><Sparkles className="w-4 h-4" /> สร้าง</>}
                             </Button>
-                            
-                            <div className="flex gap-2">
-                              <Button variant="outline" size="icon" className="h-11 w-11 rounded-xl border-slate-200 text-slate-500 hover:text-slate-900 shadow-sm" onClick={() => setEditingItem(input)}>
-                                <Edit3 className="w-4 h-4" />
-                              </Button>
-                              <Button variant="outline" size="icon" className="h-11 w-11 rounded-xl border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 shadow-sm transition-colors" onClick={() => removeInput(input.id)}>
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
+                {selectedInputIds.length > 0 && (
+                  <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-2xl bg-slate-900 text-white pl-5 pr-2 py-2 shadow-sm animate-in fade-in slide-in-from-bottom-4">
+                    <span className="text-sm font-semibold">เลือก {selectedInputIds.length} รายการ</span>
+                    <Button variant="ghost" className="h-10 text-slate-300 hover:text-white hover:bg-white/10" onClick={() => setSelectedInputIds([])}>ล้าง</Button>
+                    <Button className="h-10" onClick={generateSelectedInputs}><Sparkles className="w-4 h-4" /> สร้างบทความที่เลือก</Button>
+                  </div>
+                )}
               </TabsContent>
 
               {/* Tab: Configuration (Bento Grid) */}
@@ -1490,9 +1504,8 @@ export default function CampaignSetup() {
                   {/* Left Column - Main Settings */}
                   <div className="lg:col-span-2 space-y-8">
                     {/* Block 1: Target Settings */}
-                    <div className="bg-white/60 backdrop-blur-2xl border border-white/80 shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[2.5rem] p-8 lg:p-10 relative overflow-hidden group">
-                      <div className="absolute -right-20 -top-20 w-64 h-64 bg-emerald-400/10 rounded-full blur-3xl group-hover:bg-emerald-400/20 transition-all duration-700 pointer-events-none"></div>
-                      <h3 className="text-xl font-black tracking-tight text-slate-900 mb-8 flex items-center gap-3">
+                    <div className="plate rounded-3xl p-8 lg:p-10 relative overflow-hidden group">
+                      <h3 className="text-xl font-bold tracking-tight text-slate-900 mb-8 flex items-center gap-3">
                         <div className="bg-emerald-100/50 p-2.5 rounded-2xl text-emerald-600">
                           <Settings2 className="w-5 h-5" />
                         </div>
@@ -1501,8 +1514,8 @@ export default function CampaignSetup() {
                       
                       <div className="space-y-8">
                         <div className="space-y-3">
-                          <Label className="text-lg font-black tracking-tight text-slate-900">คีย์เวิร์ดรอง (Secondary Keywords)</Label>
-                          <div className="bg-white/80 rounded-[1.5rem] shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] p-2">
+                          <Label className="text-lg font-bold tracking-tight text-slate-900">คีย์เวิร์ดรอง (Secondary Keywords)</Label>
+                          <div className="well rounded-xl p-2">
                             <TagInput 
                               tags={secondaryKeywords} 
                               setTags={setSecondaryKeywords} 
@@ -1512,22 +1525,21 @@ export default function CampaignSetup() {
                           <p className="text-sm font-medium text-slate-400 ml-2">คำที่ต้องการเน้นรองลงมา เพื่อเพิ่มโอกาสในการติดหน้าแรก</p>
                         </div>
                         <div className="space-y-3">
-                          <Label htmlFor="audience" className="text-lg font-black tracking-tight text-slate-900">กลุ่มเป้าหมาย (Target Audience)</Label>
+                          <Label htmlFor="audience" className="text-lg font-bold tracking-tight text-slate-900">กลุ่มเป้าหมาย (Target Audience)</Label>
                           <Input 
                             id="audience" 
                             placeholder="เช่น คนที่ค้นหาข้อมูลสินค้าในอินเทอร์เน็ต" 
                             value={audience}
                             onChange={(e) => setAudience(e.target.value)}
-                            className="text-lg h-16 px-6 rounded-[1.5rem] bg-white/80 border-0 focus-visible:ring-4 focus-visible:ring-emerald-500/20 transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] font-medium text-slate-800 placeholder:text-slate-300"
+                            className="font-medium text-slate-800 placeholder:text-slate-300 h-12 text-base"
                           />
                         </div>
                       </div>
                     </div>
 
                     {/* Block 2: Internal Linking & Sitemaps */}
-                    <div className="bg-white/60 backdrop-blur-2xl border border-white/80 shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[2.5rem] p-8 lg:p-10 relative overflow-hidden group">
-                      <div className="absolute -left-20 -bottom-20 w-64 h-64 bg-teal-400/10 rounded-full blur-3xl group-hover:bg-teal-400/20 transition-all duration-700 pointer-events-none"></div>
-                      <h3 className="text-xl font-black tracking-tight text-slate-900 mb-8 flex items-center gap-3">
+                    <div className="plate rounded-3xl p-8 lg:p-10 relative overflow-hidden group">
+                      <h3 className="text-xl font-bold tracking-tight text-slate-900 mb-8 flex items-center gap-3">
                         <div className="bg-teal-100/50 p-2.5 rounded-2xl text-teal-600">
                           <LinkIcon className="w-5 h-5" />
                         </div>
@@ -1536,21 +1548,21 @@ export default function CampaignSetup() {
                       
                       <div className="space-y-8">
                         <div className="space-y-3">
-                          <Label className="text-lg font-black tracking-tight text-slate-900">Reference URLs</Label>
+                          <Label className="text-lg font-bold tracking-tight text-slate-900">Reference URLs</Label>
                           <Textarea 
                             placeholder="https://...&#10;https://..." 
                             value={internalLinks}
                             onChange={(e) => setInternalLinks(e.target.value)}
-                            className="min-h-[120px] p-6 text-base rounded-[1.5rem] bg-white/80 border-0 focus-visible:ring-4 focus-visible:ring-emerald-500/20 transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] font-medium text-slate-800 placeholder:text-slate-300 resize-none font-mono leading-relaxed"
+                            className="min-h-[120px] text-base font-medium text-slate-800 placeholder:text-slate-300 resize-none font-mono leading-relaxed px-4 py-3 text-base"
                           />
                           <p className="text-sm font-medium text-slate-400 ml-2">ใส่ลิงก์ของคุณเพื่อให้ AI แทรกเข้าบทความอัตโนมัติ</p>
                         </div>
 
                         <div className="space-y-3">
-                          <Label className="text-lg font-black tracking-tight text-slate-900 flex items-center gap-2">
+                          <Label className="text-lg font-bold tracking-tight text-slate-900 flex items-center gap-2">
                             Sitemaps <span className="text-emerald-500 font-bold bg-emerald-50 px-2 py-0.5 rounded-lg text-xs uppercase tracking-widest">Optional</span>
                           </Label>
-                          <div className="bg-white/80 rounded-[1.5rem] shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] p-2">
+                          <div className="well rounded-xl p-2">
                             <InlineTagInput 
                               tags={sitemaps} 
                               setTags={setSitemaps} 
@@ -1566,9 +1578,8 @@ export default function CampaignSetup() {
 
                   {/* Right Column - Rules & Settings */}
                   <div className="space-y-8">
-                    <div className="bg-white/60 backdrop-blur-2xl border border-white/80 shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[2.5rem] p-8 relative overflow-hidden group">
-                      <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-sky-400/10 rounded-full blur-2xl group-hover:bg-sky-400/20 transition-all duration-700 pointer-events-none"></div>
-                      <h3 className="text-xl font-black tracking-tight text-slate-900 mb-8 flex items-center gap-3">
+                    <div className="plate rounded-3xl p-8 relative overflow-hidden group">
+                      <h3 className="text-xl font-bold tracking-tight text-slate-900 mb-8 flex items-center gap-3">
                         <div className="bg-sky-100/50 p-2.5 rounded-2xl text-sky-600">
                           <Feather className="w-5 h-5" />
                         </div>
@@ -1579,10 +1590,10 @@ export default function CampaignSetup() {
                         <div className="space-y-2">
                           <Label className="text-base font-bold text-slate-700 ml-2">น้ำเสียง (Tone)</Label>
                           <Select value={tone} onValueChange={setTone}>
-                            <SelectTrigger className="h-14 px-5 rounded-[1.25rem] text-base bg-white/80 border-0 hover:bg-white transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-medium text-slate-800">
+                            <SelectTrigger className="w-full">
                               <SelectValue placeholder="เลือกสไตล์" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl border border-slate-100 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] p-2">
+                            <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
                               <SelectItem value="professional" className="rounded-xl py-2.5 cursor-pointer">เป็นทางการ (Professional)</SelectItem>
                               <SelectItem value="conversational" className="rounded-xl py-2.5 cursor-pointer">เป็นกันเอง (Conversational)</SelectItem>
                               <SelectItem value="persuasive" className="rounded-xl py-2.5 cursor-pointer">เพื่อการขาย (Persuasive)</SelectItem>
@@ -1593,10 +1604,10 @@ export default function CampaignSetup() {
                         <div className="space-y-2">
                           <Label className="text-base font-bold text-slate-700 ml-2">โครงสร้างบทความ (Framework)</Label>
                           <Select value={copywritingFramework || 'standard'} onValueChange={(val) => setCopywritingFramework(val === 'standard' ? '' : val)}>
-                            <SelectTrigger className="h-14 px-5 rounded-[1.25rem] text-base bg-white/80 border-0 hover:bg-white transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-medium text-slate-800">
+                            <SelectTrigger className="w-full">
                               <SelectValue placeholder="ปกติ (มาตรฐาน SEO)" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl border border-slate-100 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] p-2">
+                            <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
                               <SelectItem value="auto" className="rounded-xl py-2.5 cursor-pointer text-emerald-700 font-bold bg-emerald-50/50 mb-1">✨ Auto AI โครงสร้างอัตโนมัติ</SelectItem>
                               <SelectItem value="standard" className="rounded-xl py-2.5 cursor-pointer">ปกติ (มาตรฐาน SEO)</SelectItem>
                               <SelectItem value="AIDA" className="rounded-xl py-2.5 cursor-pointer">AIDA (Attention, Interest...)</SelectItem>
@@ -1608,10 +1619,10 @@ export default function CampaignSetup() {
                         <div className="space-y-2">
                           <Label className="text-base font-bold text-slate-700 ml-2">มุมมอง (POV)</Label>
                           <Select value={pov} onValueChange={setPov}>
-                            <SelectTrigger className="h-14 px-5 rounded-[1.25rem] text-base bg-white/80 border-0 hover:bg-white transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-medium text-slate-800">
+                            <SelectTrigger className="w-full">
                               <SelectValue placeholder="เลือกมุมมอง" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl border border-slate-100 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] p-2">
+                            <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
                               <SelectItem value="first" className="rounded-xl py-2.5 cursor-pointer">บุรุษที่ 1</SelectItem>
                               <SelectItem value="third" className="rounded-xl py-2.5 cursor-pointer">บุรุษที่ 3</SelectItem>
                             </SelectContent>
@@ -1621,10 +1632,10 @@ export default function CampaignSetup() {
                         <div className="space-y-2">
                           <Label className="text-base font-bold text-slate-700 ml-2">ภาษา (Language)</Label>
                           <Select value={language} onValueChange={setLanguage}>
-                            <SelectTrigger className="h-14 px-5 rounded-[1.25rem] text-base bg-white/80 border-0 hover:bg-white transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-medium text-slate-800">
+                            <SelectTrigger className="w-full">
                               <SelectValue placeholder="เลือกภาษา" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl border border-slate-100 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] p-2">
+                            <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
                               <SelectItem value="english" className="rounded-xl py-2.5 cursor-pointer">English (US)</SelectItem>
                               <SelectItem value="thai" className="rounded-xl py-2.5 cursor-pointer">ภาษาไทย (Thai)</SelectItem>
                             </SelectContent>
@@ -1634,24 +1645,23 @@ export default function CampaignSetup() {
                         <div className="space-y-6 pt-6 border-t border-slate-100">
                           <div className="flex items-center justify-between ml-2">
                             <Label className="text-base font-bold text-slate-700">ความยาวเนื้อหา</Label>
-                            <span className="text-sm font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-xl">~{lengthWords[0]} คำ</span>
+                            <span className="text-sm font-bold text-emerald-600 bg-emerald-100 px-3 py-1 rounded-xl">~{lengthWords[0]} คำ</span>
                           </div>
                           <Slider value={lengthWords} onValueChange={(val: any) => setLengthWords(val as number[])} max={3000} min={500} step={100} className="py-2 px-2" />
                         </div>
                       </div>
                     </div>
 
-                    <div className="bg-white/60 backdrop-blur-2xl border border-white/80 shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[2.5rem] p-8 relative overflow-hidden group">
-                      <div className="absolute -left-10 -bottom-10 w-40 h-40 bg-purple-400/10 rounded-full blur-2xl group-hover:bg-purple-400/20 transition-all duration-700 pointer-events-none"></div>
-                      <h3 className="text-xl font-black tracking-tight text-slate-900 mb-8 flex items-center gap-3">
-                        <div className="bg-purple-100/50 p-2.5 rounded-2xl text-purple-600">
+                    <div className="plate rounded-3xl p-8 relative overflow-hidden group">
+                      <h3 className="text-xl font-bold tracking-tight text-slate-900 mb-8 flex items-center gap-3">
+                        <div className="bg-amber-100/50 p-2.5 rounded-2xl text-amber-600">
                           <ImageIcon className="w-5 h-5" />
                         </div>
                         สื่อประกอบเนื้อหา
                       </h3>
                       
                       <div className="space-y-8">
-                        <div className="flex justify-between items-center bg-white/80 p-5 rounded-[1.5rem] shadow-sm border border-slate-100/50 hover:border-emerald-200 transition-colors">
+                        <div className="flex justify-between items-center bg-white/80 p-5 rounded-2xl plate hover:border-emerald-200 transition-colors">
                           <Label className="text-base font-bold text-slate-800">สร้างภาพปก AI</Label>
                           <Switch checked={coverToggle} onCheckedChange={setCoverToggle} className="scale-110 data-[state=checked]:bg-emerald-500" />
                         </div>
@@ -1659,10 +1669,10 @@ export default function CampaignSetup() {
                         <div className={`space-y-3 transition-opacity duration-300 ${!coverToggle ? 'opacity-40 pointer-events-none' : ''}`}>
                           <Label className="text-base font-bold text-slate-700 ml-2">สัดส่วนภาพ</Label>
                           <Select value={aspectRatio} onValueChange={setAspectRatio} disabled={!coverToggle}>
-                            <SelectTrigger className="h-14 px-5 rounded-[1.25rem] text-base bg-white/80 border-0 hover:bg-white transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-medium text-slate-800">
+                            <SelectTrigger className="w-full">
                               <SelectValue placeholder="สัดส่วนภาพ" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl border border-slate-100 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] p-2">
+                            <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
                               <SelectItem value="16:9" className="rounded-xl py-2.5 cursor-pointer">16:9 (แนวนอน)</SelectItem>
                               <SelectItem value="1:1" className="rounded-xl py-2.5 cursor-pointer">1:1 (จัตุรัส)</SelectItem>
                             </SelectContent>
@@ -1672,7 +1682,7 @@ export default function CampaignSetup() {
                         <div className="space-y-6 pt-6 border-t border-slate-100">
                            <div className="flex items-center justify-between ml-2">
                             <Label className="text-base font-bold text-slate-700">จำนวนภาพแทรกในบทความ</Label>
-                            <span className="text-sm font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-xl">{inlineCount[0]} ภาพ</span>
+                            <span className="text-sm font-bold text-emerald-600 bg-emerald-100 px-3 py-1 rounded-xl">{inlineCount[0]} ภาพ</span>
                           </div>
                           <Slider value={inlineCount} onValueChange={(val: any) => setInlineCount(val as number[])} max={5} min={0} step={1} className="px-2" />
                         </div>
@@ -1684,7 +1694,7 @@ export default function CampaignSetup() {
 
               {/* Tab: Generations */}
               <TabsContent value="generations" className="outline-none pt-2">
-                <div className="bg-white text-sm rounded-[2rem] border-0 shadow-sm overflow-hidden px-4 sm:px-6 py-6">
+                <div className="bg-white text-sm rounded-3xl border-0 shadow-sm overflow-hidden px-4 sm:px-6 py-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 px-4 py-4 sm:px-6">
                   {generatingQueue.map((queueItem, index) => {
                     const isActive = activeWorkerIds.has(queueItem.id);
@@ -1724,7 +1734,7 @@ export default function CampaignSetup() {
                   })}
 
                   {generatedArticles.length === 0 && generatingQueue.length === 0 ? (
-                    <div className="col-span-full bg-white text-sm rounded-[2rem] border border-slate-100 shadow-sm p-12 flex flex-col items-center justify-center min-h-[400px]">
+                    <div className="col-span-full bg-white text-sm rounded-3xl border border-slate-100 shadow-sm p-12 flex flex-col items-center justify-center min-h-[400px]">
                       <div className="flex flex-col items-center justify-center text-slate-500 space-y-6">
                         <div className="w-24 h-24 rounded-3xl bg-slate-50 flex items-center justify-center relative overflow-hidden group border border-slate-100">
                           <FileText className="w-12 h-12 text-slate-400 relative z-10" />
@@ -1810,7 +1820,7 @@ export default function CampaignSetup() {
                 </div>
                 </div>
               </TabsContent>
-              <TabsContent value="publications" className="bg-white text-sm rounded-[2rem] border-0 shadow-sm outline-none pt-2">
+              <TabsContent value="publications" className="bg-white text-sm rounded-3xl border-0 shadow-sm outline-none pt-2">
                 <div className="p-16 text-center text-slate-500 font-medium">
                     ไม่มีบทความที่เผยแพร่
                 </div>
@@ -1822,204 +1832,202 @@ export default function CampaignSetup() {
 
       {/* Item Settings (Overrides) Modal - Slide-over Bento */}
       <Dialog open={!!editingItem} onOpenChange={(open) => !open && setEditingItem(null)}>
-        <DialogContent className="!max-w-[1200px] w-[95vw] h-[90vh] !rounded-[2.5rem] bg-slate-50/90 backdrop-blur-3xl border border-white/60 shadow-[0_30px_100px_rgba(0,0,0,0.15)] overflow-hidden flex flex-col p-0 z-50">
+        <DialogContent className="!max-w-[1000px] w-[95vw] h-[88vh] !rounded-3xl bg-slate-50 overflow-hidden flex flex-col p-0 sm:p-0 z-50">
           
           {/* Decorative Background Orbs */}
-          <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-gradient-to-br from-emerald-200/40 to-teal-100/10 rounded-full blur-[100px] -z-10 pointer-events-none translate-x-1/3 -translate-y-1/3"></div>
-          <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-gradient-to-tr from-blue-100/30 to-purple-100/30 rounded-full blur-[80px] -z-10 pointer-events-none -translate-x-1/4 translate-y-1/4"></div>
 
-          <DialogHeader className="px-12 py-10 border-b-0 bg-transparent flex-shrink-0 relative z-10 flex flex-row justify-between items-center">
+          <DialogHeader className="pl-6 sm:pl-8 pr-14 py-5 border-b border-slate-200 bg-white rounded-t-3xl flex-shrink-0 relative z-10 flex flex-row justify-between items-center">
             <div>
-              <DialogTitle className="text-4xl font-black tracking-tighter text-slate-900 bg-clip-text text-transparent bg-gradient-to-br from-slate-900 to-slate-600">ปรับแต่งรายละเอียด SEO</DialogTitle>
-              <DialogDescription className="mt-3 text-slate-500 text-[16px] font-medium max-w-lg leading-relaxed">
+              <DialogTitle className="font-heading text-2xl font-bold tracking-tight text-slate-900">ปรับแต่งรายละเอียด SEO</DialogTitle>
+              <DialogDescription className="mt-1 text-slate-500 text-sm max-w-lg">
                 กำหนดค่าการสร้างบทความแบบเจาะจง หรือปล่อยให้เป็นไปตาม <span className="text-emerald-600 font-bold hover:underline cursor-pointer transition-all">การตั้งค่าแคมเปญหลัก</span>
               </DialogDescription>
             </div>
-            <div className="hidden sm:flex gap-4">
-              <Button variant="ghost" onClick={() => setEditingItem(null)} className="rounded-[1.25rem] font-bold hover:bg-white/60 hover:shadow-sm text-slate-500 px-8 h-14 transition-all">ยกเลิก</Button>
-              <Button onClick={saveOverrides} className="bg-slate-900 hover:bg-slate-800 text-white rounded-[1.25rem] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.4)] font-bold px-10 h-14 transition-all hover:scale-105">บันทึกและอัปเดต</Button>
+            <div className="flex gap-2 shrink-0">
+              <Button variant="ghost" onClick={() => setEditingItem(null)} className="h-11 px-5 font-semibold text-slate-600">ยกเลิก</Button>
+              <Button onClick={saveOverrides} className="h-11 px-6 font-bold">บันทึกและอัปเดต</Button>
             </div>
           </DialogHeader>
           
-          <div className="flex flex-col md:flex-row flex-1 overflow-hidden bg-transparent px-4 sm:px-12 pb-12 gap-10">
+          <div className="flex flex-col md:flex-row flex-1 overflow-hidden bg-transparent px-4 sm:px-8 py-5 gap-6 bg-slate-50">
             {/* Floating Navigation Sidebar */}
-            <div className="w-full md:w-[320px] shrink-0 flex flex-col gap-4 overflow-y-auto hide-scrollbar pb-10 pl-2 pt-2">
-              <Button variant="ghost" onClick={() => setActiveModalTab('details')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'details' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <AlignLeft className={`w-6 h-6 mr-4 ${activeModalTab === 'details' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">รายละเอียด (Details)</span>
+            <div className="w-full md:w-[230px] shrink-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-y-auto hide-scrollbar pb-3 md:pb-10">
+              <Button variant="ghost" onClick={() => setActiveModalTab('details')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'details' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <AlignLeft className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'details' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">ข้อมูลหลัก</span>
               </Button>
-              <Button variant="ghost" onClick={() => setActiveModalTab('outline')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'outline' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <List className={`w-6 h-6 mr-4 ${activeModalTab === 'outline' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">โครงสร้าง Outline</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('outline')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'outline' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <List className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'outline' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">โครงหัวข้อ</span>{(editingItem?.overrides?.outline?.length || 0) > 0 && <span className="ml-auto rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5">{editingItem?.overrides?.outline?.length}</span>}
               </Button>
-              <Button variant="ghost" onClick={() => setActiveModalTab('content')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'content' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <FileText className={`w-6 h-6 mr-4 ${activeModalTab === 'content' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">เนื้อหา (Content)</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('content')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'content' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <FileText className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'content' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">ภาษาและน้ำเสียง</span>
               </Button>
 
-              <Button variant="ghost" onClick={() => setActiveModalTab('formatting')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'formatting' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <Type className={`w-6 h-6 mr-4 ${activeModalTab === 'formatting' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">รูปแบบอักษร (Format)</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('formatting')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'formatting' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <Type className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'formatting' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">การจัดรูปแบบ</span>
               </Button>
-              <Button variant="ghost" onClick={() => setActiveModalTab('structure')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'structure' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <Layout className={`w-6 h-6 mr-4 ${activeModalTab === 'structure' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">โครงสร้างบทความ</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('structure')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'structure' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <Layout className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'structure' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">องค์ประกอบบทความ</span>
               </Button>
-              <Button variant="ghost" onClick={() => setActiveModalTab('internal-linking')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'internal-linking' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <LinkIcon className={`w-6 h-6 mr-4 ${activeModalTab === 'internal-linking' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">ลิงก์ภายใน (Internal)</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('internal-linking')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'internal-linking' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <LinkIcon className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'internal-linking' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">ลิงก์ภายใน</span>
               </Button>
-              <Button variant="ghost" onClick={() => setActiveModalTab('external-linking')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'external-linking' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <ExternalLink className={`w-6 h-6 mr-4 ${activeModalTab === 'external-linking' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">ลิงก์ภายนอก (External)</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('external-linking')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'external-linking' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <ExternalLink className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'external-linking' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">ลิงก์ภายนอก</span>
               </Button>
-              <Button variant="ghost" onClick={() => setActiveModalTab('images')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'images' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <ImageIcon className={`w-6 h-6 mr-4 ${activeModalTab === 'images' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">รูปภาพ (Images)</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('images')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'images' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <ImageIcon className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'images' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">รูปภาพ</span>
               </Button>
-              <Button variant="ghost" onClick={() => setActiveModalTab('videos')} className={`w-full justify-start font-black text-sm rounded-[1.5rem] py-8 px-6 transition-all duration-300 ${activeModalTab === 'videos' ? 'bg-gradient-to-r from-slate-900 to-slate-700 text-white shadow-[0_15px_30px_-10px_rgba(0,0,0,0.3)] translate-x-3' : 'bg-white/40 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:shadow-sm border border-white/60 hover:translate-x-1'}`}>
-                <PlaySquare className={`w-6 h-6 mr-4 ${activeModalTab === 'videos' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="hidden md:inline tracking-wide">วิดีโอ (Videos)</span>
+              <Button variant="ghost" onClick={() => setActiveModalTab('videos')} className={`md:w-full shrink-0 justify-start font-semibold text-sm rounded-xl h-11 px-3.5 transition-all duration-200 ${activeModalTab === 'videos' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent'}`}>
+                <PlaySquare className={`w-[18px] h-[18px] mr-3 ${activeModalTab === 'videos' ? 'text-emerald-400' : 'text-slate-400'}`} /> <span className="whitespace-nowrap">วิดีโอ</span>
               </Button>
             </div>
 
             {/* Content Area - Floating Card */}
-            <div className="flex-1 overflow-y-auto bg-white/60 backdrop-blur-3xl rounded-[3rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.05)] border border-white p-8 sm:p-14 hide-scrollbar">
-              <div className="max-w-3xl space-y-12 pb-10">
+            <div className="flex-1 overflow-y-auto bg-white rounded-2xl border border-slate-200 px-6 sm:px-8 hide-scrollbar">
+              <div className="max-w-3xl pb-6">
                 
                 {/* Details Section */}
                 {activeModalTab === 'details' && (
-                <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                      <span className="bg-emerald-100 text-emerald-600 p-2 rounded-xl mr-3"><AlignLeft className="w-5 h-5"/></span>
-                      Focus Keyword <span className="text-rose-500 ml-2 text-2xl">*</span>
+                <div className="divide-y divide-slate-200 animate-in fade-in duration-200">
+                  <div className="space-y-3 py-6">
+                    <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                      <span className="bg-emerald-100 text-emerald-600 p-1.5 rounded-lg mr-2.5"><AlignLeft className="w-4 h-4"/></span>
+                      คีย์เวิร์ดหลัก <span className="text-rose-500 ml-1">*</span>
                     </Label>
                     <Input 
                       value={editingItem?.keyword || ''} 
                       onChange={(e) => setEditingItem(prev => prev ? {...prev, keyword: e.target.value} : null)}
-                      className="text-xl h-20 px-8 rounded-[1.75rem] bg-white border-0 focus-visible:ring-4 focus-visible:ring-emerald-500/20 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] font-black text-slate-900"
+                      className="font-bold text-slate-900 h-12 text-base"
                     />
-                    <p className="text-sm font-bold text-slate-400 ml-4">The article will be centered around this keyword.</p>
+                    <p className="text-[13px] text-slate-500">บทความจะเขียนโดยยึดคีย์เวิร์ดนี้เป็นหลัก</p>
                   </div>
 
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
+                  <div className="space-y-3 py-6">
                     <div className="flex justify-between items-center">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-blue-100 text-blue-600 p-2 rounded-xl mr-3"><Type className="w-5 h-5"/></span>
-                        Article Title
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-blue-100 text-blue-600 p-1.5 rounded-lg mr-2.5"><Type className="w-4 h-4"/></span>
+                        ชื่อบทความ
                       </Label>
-                      <Button variant="ghost" onClick={() => alert('Generative feature is coming soon!')} className="text-emerald-600 font-black h-12 px-6 rounded-2xl bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
-                        <Sparkles className="w-5 h-5 mr-2"/> Generate Title
+                      <Button variant="ghost" onClick={() => alert('Generative feature is coming soon!')} className="text-emerald-700 font-semibold h-9 px-3 text-sm rounded-lg bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
+                        <Sparkles className="w-4 h-4 mr-1.5"/> ให้ AI คิดชื่อ
                       </Button>
                     </div>
                     <Input 
                       value={editingItem?.title || ''} 
                       onChange={(e) => setEditingItem(prev => prev ? {...prev, title: e.target.value} : null)}
-                      placeholder="Leave blank to generate automatically"
-                      className="text-xl h-20 px-8 rounded-[1.75rem] bg-white border-0 focus-visible:ring-4 focus-visible:ring-emerald-500/20 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] font-black text-slate-900 placeholder:text-slate-300 placeholder:font-medium"
+                      placeholder="เว้นว่างไว้ให้ AI คิดชื่อให้อัตโนมัติ"
+                      className="font-bold text-slate-900 placeholder:text-slate-300 placeholder:font-medium h-12 text-base"
                     />
-                    <p className="text-sm font-bold text-slate-400 ml-4">This will be the title of the article. You can leave blank so it gets generated along with the article.</p>
+                    <p className="text-[13px] text-slate-500">เว้นว่างได้ AI จะตั้งชื่อให้พร้อมกับตอนเขียนบทความ</p>
                   </div>
 
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <div className="flex justify-between items-center mb-4">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-purple-100 text-purple-600 p-2 rounded-xl mr-3"><Hash className="w-5 h-5"/></span>
-                        Include Keywords
+                  <div className="space-y-3 py-6">
+                    <div className="flex justify-between items-center">
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5"><Hash className="w-4 h-4"/></span>
+                        คีย์เวิร์ดที่ต้องใส่ในบทความ
                       </Label>
-                      <Button variant="ghost" onClick={() => alert('Generative feature is coming soon!')} className="text-emerald-600 font-black h-12 px-6 rounded-2xl bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
-                        <Sparkles className="w-5 h-5 mr-2"/> Generate Keywords
+                      <Button variant="ghost" onClick={() => alert('Generative feature is coming soon!')} className="text-emerald-700 font-semibold h-9 px-3 text-sm rounded-lg bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
+                        <Sparkles className="w-4 h-4 mr-1.5"/> ให้ AI แนะนำ
                       </Button>
                     </div>
                     <DynamicInputList 
                       items={editingItem?.overrides?.secondaryKeywords || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), secondaryKeywords: items}} : null)} 
                       placeholder="how to bake bread" 
-                      buttonText="Add Keyword"
+                      buttonText="เพิ่มคีย์เวิร์ด"
                     />
-                    <p className="text-sm font-bold text-slate-400 ml-4 pt-2 leading-relaxed">We will force-feed these keywords to the article. Make sure the keywords are related to the article's topic and do not contain typos.</p>
+                    <p className="text-[13px] text-slate-500 pt-2 leading-relaxed">AI จะแทรกคำเหล่านี้ลงในบทความ ควรเป็นคำที่เกี่ยวกับหัวข้อและสะกดให้ถูกต้อง</p>
                   </div>
                 </div>
                 )}
 
                 {/* Content Section (Overrides) */}
                 {activeModalTab === 'content' && (
-                <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                      <span className="bg-emerald-100 text-emerald-600 p-2 rounded-xl mr-3"><FileText className="w-5 h-5"/></span>
+                <div className="divide-y divide-slate-200 animate-in fade-in duration-200">
+                  <div className="space-y-3 py-6">
+                    <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                      <span className="bg-emerald-100 text-emerald-600 p-1.5 rounded-lg mr-2.5"><FileText className="w-4 h-4"/></span>
                       Language
                     </Label>
                     <Select 
                       value={editingItem?.overrides?.language || language} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), language: val}} : null)}>
-                      <SelectTrigger className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"><SelectValue /></SelectTrigger>
-                      <SelectContent className="rounded-3xl border border-white/60 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 bg-white/90 backdrop-blur-xl">
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
                         <SelectItem value="english" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">English (US)</SelectItem>
                         <SelectItem value="thai" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Thai</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-sm font-bold text-slate-400 ml-4">The language in which all articles will be written in.</p>
+                    <p className="text-[13px] text-slate-500">The language in which all articles will be written in.</p>
                   </div>
 
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                      <span className="bg-blue-100 text-blue-600 p-2 rounded-xl mr-3"><BookOpen className="w-5 h-5"/></span>
+                  <div className="space-y-3 py-6">
+                    <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                      <span className="bg-blue-100 text-blue-600 p-1.5 rounded-lg mr-2.5"><BookOpen className="w-4 h-4"/></span>
                       Target Country
                     </Label>
                     <Select 
                       value={editingItem?.overrides?.targetCountry || "united_states"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), targetCountry: val}} : null)}>
-                      <SelectTrigger className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"><SelectValue /></SelectTrigger>
-                      <SelectContent className="rounded-3xl border border-white/60 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 bg-white/90 backdrop-blur-xl">
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
                         <SelectItem value="united_states" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">United States</SelectItem>
                         <SelectItem value="thailand" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Thailand</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-sm font-bold text-slate-400 ml-4">Generate location-specific content. Important for features like Connect to Web and External Linking.</p>
+                    <p className="text-[13px] text-slate-500">Generate location-specific content. Important for features like Connect to Web and External Linking.</p>
                   </div>
                   
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                      <span className="bg-purple-100 text-purple-600 p-2 rounded-xl mr-3"><Type className="w-5 h-5"/></span>
+                  <div className="space-y-3 py-6">
+                    <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                      <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5"><Type className="w-4 h-4"/></span>
                       Tone of Voice
                     </Label>
                     <Input 
                       placeholder="e.g. Professional, Funny, Academic"
                       value={editingItem?.overrides?.tone || tone} 
                       onChange={(e) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), tone: e.target.value}} : null)}
-                      className="text-xl h-20 px-8 rounded-[1.75rem] bg-white border-0 focus-visible:ring-4 focus-visible:ring-emerald-500/20 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] font-black text-slate-800 placeholder:text-slate-300 placeholder:font-medium"
+                      className="font-bold text-slate-800 placeholder:text-slate-300 placeholder:font-medium h-12 text-base"
                     />
-                    <p className="text-sm font-bold text-slate-400 ml-4">Examples: funny, informal, academic</p>
+                    <p className="text-[13px] text-slate-500">Examples: funny, informal, academic</p>
                   </div>
 
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                      <span className="bg-rose-100 text-rose-600 p-2 rounded-xl mr-3"><Layout className="w-5 h-5"/></span>
+                  <div className="space-y-3 py-6">
+                    <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                      <span className="bg-rose-100 text-rose-600 p-1.5 rounded-lg mr-2.5"><Layout className="w-4 h-4"/></span>
                       Point of View
                     </Label>
                     <Select 
                       value={editingItem?.overrides?.pov || pov} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), pov: val}} : null)}>
-                      <SelectTrigger className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"><SelectValue /></SelectTrigger>
-                      <SelectContent className="rounded-3xl border border-white/60 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 bg-white/90 backdrop-blur-xl">
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
                         <SelectItem value="automatic" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Automatic</SelectItem>
                         <SelectItem value="first" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">First Person (I/We)</SelectItem>
                         <SelectItem value="second" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Second Person (You)</SelectItem>
                         <SelectItem value="third" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Third Person (He/She/They)</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-sm font-bold text-slate-400 ml-4">This will affect the pronouns used in the article.</p>
+                    <p className="text-[13px] text-slate-500">This will affect the pronouns used in the article.</p>
                   </div>
 
-                  <div className="space-y-5 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                      <span className="bg-amber-100 text-amber-600 p-2 rounded-xl mr-3"><Hash className="w-5 h-5"/></span>
+                  <div className="space-y-3 py-6">
+                    <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                      <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5"><Hash className="w-4 h-4"/></span>
                       Formality
                     </Label>
                     <Select 
                       value={editingItem?.overrides?.formality || "automatic"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), formality: val}} : null)}>
-                      <SelectTrigger className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"><SelectValue /></SelectTrigger>
-                      <SelectContent className="rounded-3xl border border-white/60 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 bg-white/90 backdrop-blur-xl">
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
                         <SelectItem value="automatic" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Automatic</SelectItem>
                         <SelectItem value="formal" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Formal</SelectItem>
                         <SelectItem value="informal" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Informal</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-sm font-bold text-slate-400 ml-4">Useful if selected language has both formal & informal verb conjugations.</p>
+                    <p className="text-[13px] text-slate-500">Useful if selected language has both formal & informal verb conjugations.</p>
                   </div>
                 </div>
                 )}
@@ -2027,96 +2035,96 @@ export default function CampaignSetup() {
                 {/* Formatting Section (Overrides) */}
                 {activeModalTab === 'formatting' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-emerald-100 text-emerald-600 p-2 rounded-xl mr-3 group-hover:bg-emerald-500 group-hover:text-white transition-colors"><Type className="w-5 h-5"/></span>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-emerald-100 text-emerald-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-emerald-500 group-hover:text-white transition-colors"><Type className="w-4 h-4"/></span>
                         Bold Emphasis
                       </Label>
-                      <p className="text-sm font-bold text-slate-400 pl-14">We will bold important keywords in your article automatically.</p>
+                      <p className="text-sm text-slate-500 pl-14">We will bold important keywords in your article automatically.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-emerald-500 mr-2"
+                      className="data-[state=checked]:bg-emerald-500 mr-2"
                       checked={editingItem?.overrides?.formattingBold !== undefined ? editingItem.overrides.formattingBold : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), formattingBold: checked}} : null)}
                     />
                   </div>
                   
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-blue-100 text-blue-600 p-2 rounded-xl mr-3 group-hover:bg-blue-500 group-hover:text-white transition-colors"><Type className="w-5 h-5 italic"/></span>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-blue-100 text-blue-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-blue-500 group-hover:text-white transition-colors"><Type className="w-4 h-4 italic"/></span>
                         Italics
                       </Label>
-                      <p className="text-sm font-bold text-slate-400 pl-14">We will use italics for subtle emphasis in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">We will use italics for subtle emphasis in your article.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-blue-500 mr-2"
+                      className="data-[state=checked]:bg-blue-500 mr-2"
                       checked={editingItem?.overrides?.formattingItalics !== undefined ? editingItem.overrides.formattingItalics : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), formattingItalics: checked}} : null)}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-purple-100 text-purple-600 p-2 rounded-xl mr-3 group-hover:bg-purple-500 group-hover:text-white transition-colors"><Layout className="w-5 h-5"/></span>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-amber-500 group-hover:text-white transition-colors"><Layout className="w-4 h-4"/></span>
                         Tables
                       </Label>
-                      <p className="text-sm font-bold text-slate-400 pl-14">If appropriate, we'll include tables in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">If appropriate, we'll include tables in your article.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-purple-500 mr-2"
+                      className="data-[state=checked]:bg-primary mr-2"
                       checked={editingItem?.overrides?.formattingTables !== undefined ? editingItem.overrides.formattingTables : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), formattingTables: checked}} : null)}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-rose-100 text-rose-600 p-2 rounded-xl mr-3 group-hover:bg-rose-500 group-hover:text-white transition-colors"><AlignLeft className="w-5 h-5"/></span>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-rose-100 text-rose-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-rose-500 group-hover:text-white transition-colors"><AlignLeft className="w-4 h-4"/></span>
                         Quotes
                       </Label>
-                      <p className="text-sm font-bold text-slate-400 pl-14">If appropriate, we'll include quotes/tips/recommendations in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">If appropriate, we'll include quotes/tips/recommendations in your article.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-rose-500 mr-2"
+                      className="data-[state=checked]:bg-rose-500 mr-2"
                       checked={editingItem?.overrides?.formattingQuotes !== undefined ? editingItem.overrides.formattingQuotes : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), formattingQuotes: checked}} : null)}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-amber-100 text-amber-600 p-2 rounded-xl mr-3 group-hover:bg-amber-500 group-hover:text-white transition-colors"><List className="w-5 h-5"/></span>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-amber-500 group-hover:text-white transition-colors"><List className="w-4 h-4"/></span>
                         Lists
                       </Label>
-                      <p className="text-sm font-bold text-slate-400 pl-14">If appropriate, we'll include bulleted or numbered lists in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">If appropriate, we'll include bulleted or numbered lists in your article.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-amber-500 mr-2"
+                      className="data-[state=checked]:bg-amber-500 mr-2"
                       checked={editingItem?.overrides?.formattingLists !== undefined ? editingItem.overrides.formattingLists : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), formattingLists: checked}} : null)}
                     />
                   </div>
 
-                  <div className="space-y-6 pt-4 bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Heading letter case</Label>
+                  <div className="space-y-4 py-6">
+                    <Label className="text-[15px] font-semibold text-slate-900">Heading letter case</Label>
                     <Select 
                       value={editingItem?.overrides?.headingCase || "title"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), headingCase: val}} : null)}>
-                      <SelectTrigger className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"><SelectValue /></SelectTrigger>
-                      <SelectContent className="rounded-3xl border border-white/60 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 bg-white/90 backdrop-blur-xl">
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
                         <SelectItem value="title" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Title Case</SelectItem>
                         <SelectItem value="sentence" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Sentence case</SelectItem>
                         <SelectItem value="lower" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">lower case</SelectItem>
                       </SelectContent>
                     </Select>
-                    <div className="bg-white/80 p-6 rounded-[1.5rem] border border-white shadow-sm">
-                      <p className="text-sm font-bold text-slate-400 mb-2">Preview:</p>
-                      <p className="text-xl font-black text-slate-800">
+                    <div className="bg-white/80 p-6 rounded-2xl border border-white shadow-sm">
+                      <p className="text-sm text-slate-500 mb-2">Preview:</p>
+                      <p className="text-xl font-bold text-slate-800">
                         {editingItem?.overrides?.headingCase === 'sentence' ? 'How to build a website for your small business in new york' : 
                          editingItem?.overrides?.headingCase === 'lower' ? 'how to build a website for your small business in new york' : 
                          'How to Build a Website for Your Small Business in New York'}
@@ -2128,93 +2136,78 @@ export default function CampaignSetup() {
 
                 {/* Outline Section (Overrides) */}
                 {activeModalTab === 'outline' && (
-                <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                    <div className="flex items-start space-x-5">
-                      <div className="bg-emerald-100 rounded-[1.25rem] p-4 text-emerald-600 shrink-0 shadow-[inset_0_2px_10px_rgba(0,0,0,0.05)]">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-xl font-black tracking-tight text-slate-800">Customize Article Structure</Label>
-                        <p className="text-sm font-bold text-slate-400">Leave blank to let AI automatically generate the perfect outline.</p>
-                      </div>
+                <div className="animate-in fade-in duration-200 py-6 space-y-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="text-lg font-semibold text-slate-900">โครงหัวข้อบทความ</h3>
+                      <p className="text-sm text-slate-500 mt-1 max-w-md">เรียงหัวข้อที่อยากให้มีในบทความ AI จะเขียนตามลำดับนี้ ถ้าปล่อยว่าง AI จะวางโครงให้เอง</p>
                     </div>
-                    <Button variant="ghost" onClick={() => alert('Generative feature is coming soon!')} className="text-emerald-600 font-black text-sm h-14 px-8 rounded-[1.25rem] hover:bg-emerald-50 hover:text-emerald-700 bg-white shadow-sm border border-emerald-50 transition-all shrink-0">
-                      <Sparkles className="w-5 h-5 mr-3"/> Auto Generate
-                    </Button>
+                    <Button variant="outline" onClick={() => alert('ฟีเจอร์นี้กำลังจะมาเร็วๆ นี้')} className="shrink-0 h-9 px-3 text-sm"><Sparkles className="w-4 h-4" /> ให้ AI ร่างให้</Button>
                   </div>
-                  
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white">
-                    <InlineTagInput 
-                      tags={editingItem?.overrides?.outline || []} 
-                      setTags={(tags) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), outline: tags}} : null)} 
-                      placeholder="e.g. Introduction to the Topic..." 
-                      buttonText="Add Heading"
-                      maxTags={20}
-                    />
-                  </div>
+                  <OutlineEditor
+                    items={editingItem?.overrides?.outline || []}
+                    setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), outline: items}} : null)}
+                  />
                 </div>
                 )}
-
-
 
                 {/* Structure Section */}
                 {activeModalTab === 'structure' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Call-To-Action</Label>
+                  <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
+                    <Label className="text-[15px] font-semibold text-slate-900">Call-To-Action</Label>
                     <Input 
                       placeholder="https://mywebsite.com/" 
                       value={editingItem?.overrides?.cta || ''}
                       onChange={(e) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), cta: e.target.value}} : null)}
-                      className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"
+                      className="font-bold text-slate-800 h-12 text-base"
                     />
-                    <p className="text-sm font-bold text-slate-400 pl-4">We'll add an extra h3 to your articles with a call-to-action to this URL. Leave blank to opt-out.</p>
+                    <p className="text-[13px] text-slate-500">We'll add an extra h3 to your articles with a call-to-action to this URL. Leave blank to opt-out.</p>
                   </div>
 
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">Key Takeaways</Label>
-                      <p className="text-sm font-bold text-slate-400">We'll add this section at the start of each article.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">Key Takeaways</Label>
+                      <p className="text-sm text-slate-500">We'll add this section at the start of each article.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-emerald-500 mr-2"
+                      className="data-[state=checked]:bg-emerald-500 mr-2"
                       checked={editingItem?.overrides?.keyTakeaways !== undefined ? editingItem.overrides.keyTakeaways : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), keyTakeaways: checked}} : null)}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">Conclusion</Label>
-                      <p className="text-sm font-bold text-slate-400">We'll add this section at the end of each article.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">Conclusion</Label>
+                      <p className="text-sm text-slate-500">We'll add this section at the end of each article.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-emerald-500 mr-2"
+                      className="data-[state=checked]:bg-emerald-500 mr-2"
                       checked={editingItem?.overrides?.conclusion !== undefined ? editingItem.overrides.conclusion : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), conclusion: checked}} : null)}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">FAQs</Label>
-                      <p className="text-sm font-bold text-slate-400">We'll add this section at the end of each article.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">FAQs</Label>
+                      <p className="text-sm text-slate-500">We'll add this section at the end of each article.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-emerald-500 mr-2"
+                      className="data-[state=checked]:bg-emerald-500 mr-2"
                       checked={editingItem?.overrides?.faqs !== undefined ? editingItem.overrides.faqs : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), faqs: checked}} : null)}
                     />
                   </div>
 
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Article Size</Label>
+                  <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
+                    <Label className="text-[15px] font-semibold text-slate-900">Article Size</Label>
                     <Select 
                       value={editingItem?.overrides?.articleSize || "medium"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), articleSize: val}} : null)}>
-                      <SelectTrigger className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"><SelectValue /></SelectTrigger>
-                      <SelectContent className="rounded-3xl border border-white/60 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 bg-white/90 backdrop-blur-xl">
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
                         <SelectItem value="small" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Small (3-5 headings)</SelectItem>
                         <SelectItem value="medium" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Medium (5-8 headings)</SelectItem>
                         <SelectItem value="large" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Large (8+ headings)</SelectItem>
@@ -2227,9 +2220,9 @@ export default function CampaignSetup() {
                 {/* Internal Linking Section */}
                 {activeModalTab === 'internal-linking' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
+                  <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
                     <div className="flex justify-between items-center mb-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800">Sitemaps <span className="text-slate-400 font-bold ml-2">(Optional)</span></Label>
+                      <Label className="text-[15px] font-semibold text-slate-900">Sitemaps <span className="text-slate-400 font-bold ml-2">(Optional)</span></Label>
                       <Button variant="ghost" onClick={() => alert('Sitemap crawl feature is coming soon!')} className="text-emerald-600 bg-emerald-50 rounded-2xl font-bold h-12 px-6 hover:bg-emerald-100 hover:text-emerald-700 transition-colors">
                         <SearchCode className="w-5 h-5 mr-2"/> Find Sitemap
                       </Button>
@@ -2241,15 +2234,15 @@ export default function CampaignSetup() {
                       buttonText="Add Sitemap"
                     />
                     <div className="pt-4">
-                      <p className="text-sm font-bold text-slate-400">Add sitemaps to include internal links from your website.<br/>Use commas , to include multiple patterns.</p>
-                      <p className="text-sm font-black text-emerald-600 underline cursor-pointer pt-2 hover:text-emerald-700 transition-colors" onClick={() => alert('Test & Preview Links feature is coming soon!')}>Test & Preview Links</p>
+                      <p className="text-sm text-slate-500">Add sitemaps to include internal links from your website.<br/>Use commas , to include multiple patterns.</p>
+                      <p className="text-sm font-bold text-emerald-600 underline cursor-pointer pt-2 hover:text-emerald-700 transition-colors" onClick={() => alert('Test & Preview Links feature is coming soon!')}>Test & Preview Links</p>
                     </div>
                   </div>
 
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
+                  <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
                     <div className="flex items-center justify-between mb-4">
-                      <Label className="text-xl font-black tracking-tight text-slate-800">Links per H2</Label>
-                      <span className="text-sm font-black text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">{editingItem?.overrides?.linksPerH2 !== undefined ? editingItem.overrides.linksPerH2 : 2} Links</span>
+                      <Label className="text-[15px] font-semibold text-slate-900">Links per H2</Label>
+                      <span className="text-sm font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">{editingItem?.overrides?.linksPerH2 !== undefined ? editingItem.overrides.linksPerH2 : 2} Links</span>
                     </div>
                     <div className="pt-4 pb-4">
                        <Slider 
@@ -2259,7 +2252,7 @@ export default function CampaignSetup() {
                         className="py-2 [&_[role=slider]]:bg-emerald-500 [&_[role=slider]]:border-4 [&_[role=slider]]:border-white [&_[role=slider]]:w-8 [&_[role=slider]]:h-8 [&_[role=slider]]:shadow-lg [&_.bg-primary]:bg-emerald-500"
                       />
                     </div>
-                    <p className="text-sm font-bold text-slate-400">Links will be balanced between Internal Links and External Links.</p>
+                    <p className="text-sm text-slate-500">Links will be balanced between Internal Links and External Links.</p>
                   </div>
                 </div>
                 )}
@@ -2267,49 +2260,49 @@ export default function CampaignSetup() {
                 {/* External Linking Section */}
                 {activeModalTab === 'external-linking' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Include Links</Label>
+                  <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
+                    <Label className="text-[15px] font-semibold text-slate-900">Include Links</Label>
                     <DynamicInputList 
                       items={editingItem?.overrides?.includeLinks || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), includeLinks: items}} : null)} 
                       placeholder="https://example.com" 
                       buttonText="Add Link"
                     />
-                    <p className="text-sm font-bold text-slate-400">We'll include these exact links in the article.</p>
+                    <p className="text-sm text-slate-500">We'll include these exact links in the article.</p>
                   </div>
 
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">Automatic External Links</Label>
-                      <p className="text-sm font-bold text-slate-400">We'll scrape the internet for relevant articles in your niche & language.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">Automatic External Links</Label>
+                      <p className="text-sm text-slate-500">We'll scrape the internet for relevant articles in your niche & language.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-emerald-500 mr-2"
+                      className="data-[state=checked]:bg-emerald-500 mr-2"
                       checked={editingItem?.overrides?.autoExternalLinks !== undefined ? editingItem.overrides.autoExternalLinks : true}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), autoExternalLinks: checked}} : null)}
                     />
                   </div>
 
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Include External Sources</Label>
+                  <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
+                    <Label className="text-[15px] font-semibold text-slate-900">Include External Sources</Label>
                     <DynamicInputList 
                       items={editingItem?.overrides?.includeSources || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), includeSources: items}} : null)} 
                       placeholder="example.com" 
                       buttonText="Add Website"
                     />
-                    <p className="text-sm font-bold text-slate-400">ONLY links from these websites will be included. Leave blank to include ALL websites.</p>
+                    <p className="text-sm text-slate-500">ONLY links from these websites will be included. Leave blank to include ALL websites.</p>
                   </div>
 
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Exclude External Sources</Label>
+                  <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
+                    <Label className="text-[15px] font-semibold text-slate-900">Exclude External Sources</Label>
                     <DynamicInputList 
                       items={editingItem?.overrides?.excludeSources || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), excludeSources: items}} : null)} 
                       placeholder="competitor.com" 
                       buttonText="Add Website"
                     />
-                    <p className="text-sm font-bold text-slate-400">No links will be placed from these websites.</p>
+                    <p className="text-sm text-slate-500">No links will be placed from these websites.</p>
                   </div>
                 </div>
                 )}
@@ -2317,16 +2310,16 @@ export default function CampaignSetup() {
                 {/* Videos Section */}
                 {activeModalTab === 'videos' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
+                  <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">
-                        <span className="bg-red-100 text-red-600 p-2 rounded-xl mr-3 group-hover:bg-red-500 group-hover:text-white transition-colors"><Youtube className="w-5 h-5"/></span>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
+                        <span className="bg-red-100 text-red-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-red-500 group-hover:text-white transition-colors"><Youtube className="w-4 h-4"/></span>
                         Automate Youtube Videos
                       </Label>
-                      <p className="text-sm font-bold text-slate-400 pl-14">We'll automatically find and include relevant YouTube videos.</p>
+                      <p className="text-sm text-slate-500 pl-14">We'll automatically find and include relevant YouTube videos.</p>
                     </div>
                     <Switch 
-                      className="scale-150 data-[state=checked]:bg-red-500 mr-2"
+                      className="data-[state=checked]:bg-red-500 mr-2"
                       checked={editingItem?.overrides?.autoYoutube !== undefined ? editingItem.overrides.autoYoutube : false}
                       onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), autoYoutube: checked}} : null)}
                     />
@@ -2336,74 +2329,52 @@ export default function CampaignSetup() {
 
                 {/* Images Section (Overrides) */}
                 {activeModalTab === 'images' && (
-                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <div className="flex items-center justify-between bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)] group">
-                    <div className="space-y-2 pr-6">
-                      <Label className="text-xl font-black tracking-tight text-slate-800 flex items-center">Featured Image</Label>
-                      <p className="text-sm font-bold text-slate-400">Enable to add a featured image to your article.</p>
+                <div className="divide-y divide-slate-200 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between gap-6 py-6">
+                    <div>
+                      <h3 className="text-[15px] font-semibold text-slate-900">ภาพปกบทความ</h3>
+                      <p className="text-sm text-slate-500 mt-0.5">ให้ AI สร้างภาพปกไว้ด้านบนของบทความ</p>
                     </div>
-                    <Switch 
-                      className="scale-150 data-[state=checked]:bg-emerald-500 mr-2"
-                      checked={editingItem?.overrides?.coverToggle !== undefined ? editingItem.overrides.coverToggle : coverToggle} 
-                      onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), coverToggle: checked}} : null)} 
+                    <Switch
+                      checked={editingItem?.overrides?.coverToggle !== undefined ? editingItem.overrides.coverToggle : coverToggle}
+                      onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), coverToggle: checked}} : null)}
                     />
                   </div>
 
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Image Provider</Label>
-                    <Select 
-                      value={editingItem?.overrides?.imageProvider || "ai_1"} 
-                      onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), imageProvider: val}} : null)}>
-                      <SelectTrigger className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"><SelectValue /></SelectTrigger>
-                      <SelectContent className="rounded-3xl border border-white/60 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] p-3 bg-white/90 backdrop-blur-xl">
-                        <SelectItem value="ai_1" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">AI images (1 credits per image)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <p className="text-sm font-bold text-slate-400 pl-4">Use AI images for best results. All images will include an alt text.</p>
+                  <div className="py-6 space-y-3">
+                    <div>
+                      <h3 className="text-[15px] font-semibold text-slate-900">จำนวนภาพในเนื้อหา</h3>
+                      <p className="text-sm text-slate-500 mt-0.5">ระบบจะกระจายภาพไปตามหัวข้อต่างๆ ของบทความ</p>
+                    </div>
+                    {(() => {
+                      const cur = editingItem?.overrides?.inlineCount !== undefined ? editingItem.overrides.inlineCount : inlineCount[0];
+                      return (
+                        <div className="inline-grid grid-flow-col rounded-xl bg-slate-100 p-1 gap-1" role="radiogroup" aria-label="จำนวนภาพในเนื้อหา">
+                          {[0, 1, 2, 3, 4, 5].map(n => (
+                            <button key={n} type="button" role="radio" aria-checked={cur === n}
+                              onClick={() => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), inlineCount: n}} : null)}
+                              className={`h-10 w-12 rounded-lg text-sm font-bold transition ${cur === n ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-900'}`}
+                            >{n === 0 ? 'ไม่ใส่' : n}</button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
 
-                  <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-100 p-8 rounded-[2rem] flex items-start space-x-6 shadow-sm">
-                    <div className="bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl w-12 h-12 flex items-center justify-center text-white shrink-0 shadow-lg">
-                      <Sparkles className="w-6 h-6"/>
+                  <div className="py-6 space-y-3">
+                    <div>
+                      <h3 className="text-[15px] font-semibold text-slate-900">สไตล์ภาพ <span className="font-normal text-slate-500">(ไม่บังคับ)</span></h3>
+                      <p className="text-sm text-slate-500 mt-0.5">บอกลักษณะภาพที่ต้องการเพิ่มเติม ถ้าเว้นว่าง AI จะเลือกให้เหมาะกับเนื้อหา</p>
                     </div>
-                    <div className="flex-1 space-y-2 pt-1">
-                      <Label className="text-xl font-black text-amber-900 block tracking-tight">Premium AI images available</Label>
-                      <p className="text-base text-amber-700/80 font-medium leading-relaxed">
-                        In order to turn on premium AI images, please go to your account settings. They're 5x as expensive, but the quality is much better.
-                      </p>
-                      <p className="text-base text-amber-700 font-black hover:text-amber-900 transition-colors cursor-pointer pt-2">Go to account settings &rarr;</p>
-                    </div>
-                  </div>
-
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <div className="flex items-center justify-between mb-4">
-                      <Label className="text-xl font-black tracking-tight text-slate-800">Number of In-Article Images</Label>
-                      <span className="text-sm font-black text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">{editingItem?.overrides?.inlineCount !== undefined ? editingItem.overrides.inlineCount : inlineCount[0]} ภาพ</span>
-                    </div>
-                    <div className="pt-4 pb-4">
-                      <Slider 
-                        value={[editingItem?.overrides?.inlineCount !== undefined ? editingItem.overrides.inlineCount : inlineCount[0]]} 
-                        onValueChange={(val: any) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), inlineCount: val[0]}} : null)} 
-                        max={5} min={0} step={1} 
-                        className="py-2 [&_[role=slider]]:bg-emerald-500 [&_[role=slider]]:border-4 [&_[role=slider]]:border-white [&_[role=slider]]:w-8 [&_[role=slider]]:h-8 [&_[role=slider]]:shadow-lg [&_.bg-primary]:bg-emerald-500" 
-                      />
-                    </div>
-                    <p className="text-sm font-bold text-slate-400">We'll sprinkle the images through-out the article.</p>
-                  </div>
-
-                  <div className="bg-white/50 backdrop-blur-md p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white space-y-4 transition-all duration-300 hover:shadow-[0_15px_40px_rgb(0,0,0,0.08)]">
-                    <Label className="text-xl font-black tracking-tight text-slate-800">Extra Custom Styling</Label>
-                    <Input 
-                      placeholder="photographic image" 
+                    <Input
+                      placeholder="เช่น ภาพถ่ายสมจริง แสงธรรมชาติ พื้นหลังสะอาด"
                       value={editingItem?.overrides?.imageStyle || ""}
                       onChange={(e) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), imageStyle: e.target.value}} : null)}
-                      className="h-20 px-8 rounded-[1.75rem] text-xl bg-white border-0 hover:bg-slate-50 transition-all shadow-[inset_0_2px_15px_rgba(0,0,0,0.02)] focus:ring-4 focus:ring-emerald-500/20 font-black text-slate-800"
                     />
-                    <div className="flex items-center gap-3 text-sm flex-wrap pt-2 pl-4">
-                      <span className="text-slate-400 font-bold">Examples:</span>
-                      <span className="bg-white border border-slate-200 text-slate-600 font-bold px-4 py-2 rounded-xl cursor-pointer hover:bg-slate-50 hover:text-emerald-600 transition-colors shadow-sm" onClick={() => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), imageStyle: "black and white"}} : null)}>black and white</span>
-                      <span className="bg-white border border-slate-200 text-slate-600 font-bold px-4 py-2 rounded-xl cursor-pointer hover:bg-slate-50 hover:text-emerald-600 transition-colors shadow-sm" onClick={() => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), imageStyle: "illustrative"}} : null)}>illustrative</span>
-                      <span className="bg-white border border-slate-200 text-slate-600 font-bold px-4 py-2 rounded-xl cursor-pointer hover:bg-slate-50 hover:text-emerald-600 transition-colors shadow-sm" onClick={() => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), imageStyle: "anime"}} : null)}>anime</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['ภาพถ่ายสมจริง', 'ภาพประกอบแนวแบน', 'สไตล์มินิมอล', '3D เรนเดอร์'].map(sg => (
+                        <button key={sg} type="button" onClick={() => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), imageStyle: sg}} : null)} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 hover:border-emerald-400 hover:text-emerald-700 hover:bg-emerald-50">{sg}</button>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -2419,83 +2390,49 @@ export default function CampaignSetup() {
 
       {/* Generated Article Modal */}
       <Dialog open={articleModalOpen} onOpenChange={setArticleModalOpen}>
-        <DialogContent className="w-[95vw] max-w-4xl sm:max-w-4xl md:w-[90vw] h-[85vh] flex flex-col pt-8 pb-4">
-          <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b border-slate-100">
-            <DialogTitle className="text-xl">ผลลัพธ์บทความ: {generatedArticle?.title}</DialogTitle>
-            <div className="flex items-center gap-2">
-               <Button variant="ghost" size="icon" onClick={async () => {
-                 try {
-                   let aid = generatedArticle?.id;
-                   const saved = await saveArticle(generatedArticle.title, generatedArticle.content, 'Completed', aid?.startsWith('temp_') ? undefined : aid, generatedArticle.keyword, generatedArticle.language);
-                   if (saved) {
-                     setGeneratedArticles(prev => prev.map(a => a.id === generatedArticle.id ? { ...a, id: saved.id } : a));
-                     navigate(`/article/${saved.id}`);
-                   }
-                 } catch (e) { console.error('Save before open failed:', e); }
-               }} className="text-slate-500 hover:text-slate-900" title="เปิดบทความ">
-                  <ExternalLink className="w-5 h-5" />
-               </Button>
-            </div>
+        <DialogContent className="w-[95vw] max-w-4xl sm:max-w-4xl h-[88vh] flex flex-col gap-0 overflow-hidden bg-slate-50 p-0 sm:p-0">
+          <DialogHeader className="shrink-0 bg-white border-b border-slate-200 pl-6 pr-14 py-4">
+            <DialogTitle className="font-heading text-lg font-bold leading-snug line-clamp-2">{generatedArticle?.title || 'บทความ'}</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              {generatedArticle?.keyword ? `คีย์เวิร์ด: ${generatedArticle.keyword} · ` : ''}ตัวอย่างบทความที่สร้างเสร็จ
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto mt-4 p-8 border border-slate-100 rounded-lg bg-white shadow-inner" id="preview-article-content">
-            <div className="markdown-body max-w-none">
-              <ReactMarkdown 
-                remarkPlugins={[remarkGfm]}
-                rehypePlugins={[rehypeRaw]}
-                components={{
-                  img: MarkdownImage
-                }}
-              >
-                {generatedArticle?.content || generatedArticle?.markdown || ''}
-              </ReactMarkdown>
-            </div>
+
+          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8" id="preview-article-content-wrap">
+            <article id="preview-article-content" className="mx-auto max-w-2xl rounded-2xl bg-white border border-slate-200 px-6 py-8 sm:px-10 sm:py-10 shadow-sm">
+              <div className="markdown-body max-w-none">
+                <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={{ img: MarkdownImage }}>
+                  {generatedArticle?.content || generatedArticle?.markdown || ''}
+                </ReactMarkdown>
+              </div>
+            </article>
           </div>
-          <DialogFooter className="mt-4 sm:justify-between items-center">
-            <span className="text-xs text-slate-500">* ข้อมูลนี้สามารถตั้งค่าให้เซฟลงฐานข้อมูลหรืออัปโหลดขึ้นเว็บอัตโนมัติได้ภายหลัง</span>
-            <div className="space-x-2">
-              <Button variant="outline" onClick={() => setArticleModalOpen(false)}>ปิด</Button>
-              <Button
-                variant="outline"
-                className="inline-flex items-center gap-2"
-                disabled={!generatedArticle || exportingId === generatedArticle.id}
-                onClick={() => generatedArticle && handleExportWord(generatedArticle)}
-              >
+
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 sm:px-6 py-3">
+            <Button variant="ghost" onClick={() => setArticleModalOpen(false)} className="text-slate-600">ปิด</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => {
+                const el = document.getElementById('preview-article-content');
+                if (!el) return;
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                const sel = window.getSelection();
+                sel?.removeAllRanges();
+                sel?.addRange(range);
+                document.execCommand('copy');
+                sel?.removeAllRanges();
+                notify('คัดลอกบทความแล้ว');
+              }}>
+                <Copy className="w-4 h-4" /> คัดลอก
+              </Button>
+              <Button variant="outline" disabled={!generatedArticle || exportingId === generatedArticle.id} onClick={() => generatedArticle && handleExportWord(generatedArticle)}>
                 <Download className="w-4 h-4" /> Word
               </Button>
-              <Button className="bg-emerald-600 hover:bg-emerald-700 text-slate-900 inline-flex items-center gap-2" onClick={async () => {
-                let articleId = generatedArticle?.id;
-                // บันทึกลง DB ทุกครั้งก่อนเปิด เพื่อให้มั่นใจว่ามี content
-                try {
-                  const saved = await saveArticle(generatedArticle.title, generatedArticle.content, 'Completed', articleId?.startsWith('temp_') ? undefined : articleId, generatedArticle.keyword, generatedArticle.language);
-                  if (saved) {
-                    articleId = saved.id;
-                    setGeneratedArticles(prev => prev.map(a => a.id === generatedArticle.id ? { ...a, id: saved.id } : a));
-                  }
-                } catch (e) { console.error('Save before open failed:', e); }
-                setArticleModalOpen(false);
-                navigate(`/article/${articleId}`);
-              }}>
-                Open <ExternalLink className="w-4 h-4" />
-              </Button>
-              <Button variant="outline" className="hidden sm:inline-flex" onClick={() => {
-                const el = document.getElementById('preview-article-content');
-                if (el) {
-                  const range = document.createRange();
-                  range.selectNodeContents(el);
-                  const sel = window.getSelection();
-                  sel?.removeAllRanges();
-                  sel?.addRange(range);
-                  document.execCommand('copy');
-                  sel?.removeAllRanges();
-                  alert('คัดลอกลง Clipboard แล้ว');
-                } else {
-                  alert('ไม่พบเนื้อหา');
-                }
-              }}>
-                คัดลอก
+              <Button onClick={openGeneratedInNewTab}>
+                <ExternalLink className="w-4 h-4" /> เปิดแก้ไขในแท็บใหม่
               </Button>
             </div>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
       </div>

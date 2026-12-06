@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { motion, AnimatePresence } from 'framer-motion';
+import Waves from '@/components/Waves';
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -93,62 +94,45 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-slate-50 font-sans selection:bg-emerald-500/30">
+    <div className="min-h-screen grid lg:grid-cols-2 paper-grid font-sans selection:bg-emerald-500/30">
       
-      {/* Left Decoration Panel */}
-      <div className="hidden lg:flex flex-col justify-between p-12 relative overflow-hidden bg-white border-r border-slate-100">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-emerald-100 via-transparent to-transparent opacity-80" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-teal-100 blur-[100px] rounded-full" />
-        
-        <div className="relative z-10">
-          <div className="flex items-center gap-2 font-bold text-3xl mb-12">
-            <div className="relative flex items-center justify-center w-12 h-12 rounded-[1rem] bg-emerald-100 text-emerald-600">
-              <Sparkles className="w-6 h-6" />
-            </div>
-            <span className="text-3xl font-extrabold tracking-tight text-slate-800">CipherThe<span className="text-emerald-500 font-light">Seo</span></span>
-          </div>
-          
-          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6, delay: 0.2 }}>
-            <h1 className="text-5xl font-extrabold leading-[1.1] mb-6 tracking-tight text-slate-900">
-              สร้างบทความ SEO <br/> ที่ <span className="text-emerald-600 bg-emerald-50 px-2 leading-relaxed rounded-xl">แตกต่าง</span> และโดดเด่น
-            </h1>
-            <p className="text-xl text-slate-500 leading-relaxed max-w-md">
-              AI Content Generator ที่ออกแบบมาเพื่อให้เว็บไซต์ของคุณติดอันดับแรกๆ บน Google อย่างยั่งยืน
-            </p>
-          </motion.div>
+      {/* Left panel */}
+      <div className="hidden lg:flex flex-col justify-between p-12 relative overflow-hidden bg-[#0B8A62] text-white">
+        <div className="absolute inset-0 pointer-events-none" aria-hidden>
+          <Waves rotation={90} lineColor="#3aa583" accentColor="#ffffff" backgroundColor="#0B8A62" spacing={20} amplitude={36} speed={0.4} mouseInteraction mouseRadius={180} clickRipple={false} dpr={1} />
         </div>
-
-        <div className="relative z-10">
-          <div className="flex items-center gap-4 bg-white/60 backdrop-blur-md p-6 rounded-3xl border border-slate-100 shadow-xl shadow-emerald-900/5 max-w-sm">
-            <div className="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center text-white font-bold shrink-0 shadow-lg shadow-emerald-500/30">
-              1st
-            </div>
-            <div>
-              <p className="font-semibold text-slate-800">อันดับที่ 1 บน Google</p>
-              <p className="text-sm text-slate-500">เป้าหมายต่อไปของคุณเริ่มต้นที่นี่</p>
-            </div>
-          </div>
+        <div className="relative flex items-center gap-3">
+          <span className="size-10 rounded-lg bg-white text-[#0B8A62] flex items-center justify-center"><Sparkles className="size-5" /></span>
+          <span className="font-heading text-2xl font-bold tracking-tight">CipherTheSeo</span>
         </div>
+        <div className="relative max-w-md">
+          <h1 className="font-heading text-4xl xl:text-5xl font-bold leading-[1.2] mb-5">บทความ SEO ทั้งชุด พร้อมภาพ ในไม่กี่นาที</h1>
+          <ul className="space-y-3 text-lg text-white/90">
+            {['ใส่คีย์เวิร์ดแล้วให้ระบบร่างให้', 'ปรับโครงหัวข้อก่อนเขียนได้', 'ส่งออกเป็น Word พร้อมใช้'].map(t => (
+              <li key={t} className="flex items-center gap-3"><span className="size-5 rounded-full bg-white/20 flex items-center justify-center text-xs">✓</span>{t}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-sm text-white/70">ข้อมูลบัญชีของคุณถูกเก็บอย่างปลอดภัย</p>
       </div>
 
       {/* Right Login Panel */}
-      <div className="flex items-center justify-center p-6 sm:p-12 relative bg-slate-50">
-        <div className="absolute top-0 right-0 w-[40rem] h-[40rem] bg-emerald-200/20 blur-[120px] rounded-full pointer-events-none" />
+      <div className="flex items-center justify-center p-4 sm:p-12 relative">
         
         <motion.div 
           initial={{ opacity: 0, y: 20 }} 
           animate={{ opacity: 1, y: 0 }} 
-          transition={{ duration: 0.6, type: "spring", bounce: 0.4 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
           className="w-full max-w-md relative z-10"
         >
-          <div className="bg-white/80 backdrop-blur-2xl p-8 sm:p-10 rounded-[2.5rem] shadow-2xl shadow-slate-200/50 border border-white">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10">
             
-            <div className="flex lg:hidden items-center justify-center gap-2 font-bold text-3xl mb-8">
-              <Sparkles className="w-8 h-8 text-emerald-500" />
+            <div className="flex lg:hidden items-center justify-center gap-3 font-heading font-bold text-2xl mb-8">
+              <span className="size-10 rounded-lg bg-[#0B8A62] text-white flex items-center justify-center"><Sparkles className="size-5" /></span>
               <span className="text-slate-800">CipherThe<span className="text-emerald-500 font-light">Seo</span></span>
             </div>
             
-            <h2 className="text-3xl font-extrabold text-slate-900 mb-2 tracking-tight">
+            <h2 className="font-heading text-3xl font-bold text-slate-900 mb-2 tracking-tight">
               {mode === 'login' && 'ยินดีต้อนรับกลับมา!'}
               {mode === 'signup' && 'เริ่มต้นใช้งานฟรี'}
               {mode === 'magic' && 'เข้าสู่ระบบรวดเร็ว'}
@@ -163,14 +147,14 @@ export default function AuthPage() {
               <div className="space-y-2">
                 <Label htmlFor="email" className="font-semibold text-slate-700">อีเมล (Email)</Label>
                 <div className="relative">
-                  <Mail className="w-5 h-5 absolute left-4 top-3.5 text-slate-400" />
+                  <Mail className="w-5 h-5 absolute left-4 top-3 text-slate-400" />
                   <Input 
                     id="email" 
                     type="email" 
                     placeholder="name@example.com" 
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="pl-12 h-12 bg-slate-50/50 border-slate-200 text-slate-900 focus-visible:ring-emerald-500 rounded-2xl placeholder:text-slate-400 font-medium"
+                    className="pl-12"
                     required
                   />
                 </div>
@@ -182,14 +166,14 @@ export default function AuthPage() {
                     <Label htmlFor="password" className="font-semibold text-slate-700">รหัสผ่าน (Password)</Label>
                   </div>
                   <div className="relative">
-                    <Lock className="w-5 h-5 absolute left-4 top-3.5 text-slate-400" />
+                    <Lock className="w-5 h-5 absolute left-4 top-3 text-slate-400" />
                     <Input 
                       id="password" 
                       type="password" 
                       placeholder="••••••••" 
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pl-12 h-12 bg-slate-50/50 border-slate-200 text-slate-900 focus-visible:ring-emerald-500 rounded-2xl placeholder:text-slate-400 font-medium"
+                      className="pl-12"
                       required
                     />
                   </div>
@@ -200,14 +184,14 @@ export default function AuthPage() {
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword" className="font-semibold text-slate-700">ยืนยันรหัสผ่าน (Confirm Password)</Label>
                   <div className="relative">
-                    <Lock className="w-5 h-5 absolute left-4 top-3.5 text-slate-400" />
+                    <Lock className="w-5 h-5 absolute left-4 top-3 text-slate-400" />
                     <Input 
                       id="confirmPassword" 
                       type="password" 
                       placeholder="••••••••" 
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="pl-12 h-12 bg-slate-50/50 border-slate-200 text-slate-900 focus-visible:ring-emerald-500 rounded-2xl placeholder:text-slate-400 font-medium"
+                      className="pl-12"
                       required
                     />
                   </div>
@@ -217,17 +201,17 @@ export default function AuthPage() {
               <AnimatePresence>
                 {error && (
                   <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                    <div className="p-4 text-sm text-red-600 bg-red-50 rounded-2xl border border-red-100 font-medium">{error}</div>
+                    <div className="p-4 text-sm text-red-600 bg-red-50 rounded-xl border border-red-200 font-medium">{error}</div>
                   </motion.div>
                 )}
                 {message && (
                   <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                    <div className="p-4 text-sm text-emerald-700 bg-emerald-50 rounded-2xl border border-emerald-100 font-medium">{message}</div>
+                    <div className="p-4 text-sm text-emerald-700 bg-emerald-50 rounded-xl border border-emerald-200 font-medium">{message}</div>
                   </motion.div>
                 )}
               </AnimatePresence>
 
-              <Button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold h-12 rounded-2xl shadow-lg shadow-slate-900/10 transition-all hover:-translate-y-0.5 mt-2" disabled={loading}>
+              <Button type="submit" size="lg" className="w-full mt-2" disabled={loading}>
                 {loading ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : null}
                 {mode === 'login' ? 'เข้าสู่ระบบ' : mode === 'signup' ? 'สมัครสมาชิก' : 'ส่งลิงก์เข้าสู่ระบบ'}
                 {!loading && <ArrowRight className="w-4 h-4 ml-2" />}
@@ -236,14 +220,14 @@ export default function AuthPage() {
 
             <div className="relative my-8">
               <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-slate-100"></span>
+                <span className="w-full border-t border-slate-200"></span>
               </div>
-              <div className="relative flex justify-center text-xs font-semibold uppercase">
+              <div className="relative flex justify-center text-xs font-semibold">
                 <span className="bg-white px-4 text-slate-400">หรือ</span>
               </div>
             </div>
 
-            <Button type="button" variant="outline" className="w-full h-12 bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-semibold rounded-2xl shadow-sm transition-all" onClick={handleGoogleLogin} disabled={loading}>
+            <Button type="button" variant="outline" size="lg" className="w-full" onClick={handleGoogleLogin} disabled={loading}>
               <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -256,14 +240,14 @@ export default function AuthPage() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-8 text-sm">
               {mode === 'login' ? (
                 <>
-                  <button type="button" onClick={() => setMode('signup')} className="text-slate-500 hover:text-emerald-600 font-medium transition-colors">สร้างบัญชีใหม่</button>
+                  <button type="button" onClick={() => setMode('signup')} className="text-slate-600 hover:text-emerald-700 font-semibold underline-offset-4 hover:underline transition-colors">สร้างบัญชีใหม่</button>
                   <span className="hidden sm:inline text-slate-300">•</span>
-                  <button type="button" onClick={() => setMode('magic')} className="text-slate-500 hover:text-emerald-600 font-medium transition-colors">ใช้ Magic Link</button>
+                  <button type="button" onClick={() => setMode('magic')} className="text-slate-600 hover:text-emerald-700 font-semibold underline-offset-4 hover:underline transition-colors">ใช้ Magic Link</button>
                 </>
               ) : mode === 'signup' ? (
-                <button type="button" onClick={() => setMode('login')} className="text-slate-500 hover:text-emerald-600 font-medium transition-colors">มีบัญชีอยู่แล้ว? เข้าสู่ระบบ</button>
+                <button type="button" onClick={() => setMode('login')} className="text-slate-600 hover:text-emerald-700 font-semibold underline-offset-4 hover:underline transition-colors">มีบัญชีอยู่แล้ว? เข้าสู่ระบบ</button>
               ) : (
-                <button type="button" onClick={() => setMode('login')} className="text-slate-500 hover:text-emerald-600 font-medium transition-colors">กลับไปยังหน้าเข้าสู่ระบบ</button>
+                <button type="button" onClick={() => setMode('login')} className="text-slate-600 hover:text-emerald-700 font-semibold underline-offset-4 hover:underline transition-colors">กลับไปยังหน้าเข้าสู่ระบบ</button>
               )}
             </div>
 

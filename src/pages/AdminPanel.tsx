@@ -217,12 +217,12 @@ export default function AdminPanel() {
 
   return (
     <AppLayout user={user}>
-      <div className="flex-1 w-full bg-white/70 backdrop-blur-sm rounded-[2rem] shadow-sm border border-slate-100/50 overflow-hidden min-h-[calc(100vh-8rem)]">
+      <div className="flex-1 w-full">
         {/* Main Content Area */}
-        <main className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 lg:p-12 relative z-10 h-full">
+        <main className="relative z-10">
           
           <div className="flex-1 overflow-auto bg-transparent">
-          <div className="max-w-6xl mx-auto space-y-8">
+          <div className="space-y-6">
 
             {/* Tab Navigation */}
             <div className="flex gap-2 border-b border-slate-200 pb-px overflow-x-auto">
@@ -237,10 +237,10 @@ export default function AdminPanel() {
                   <button
                     key={t.id}
                     onClick={() => setSearchParams({ tab: t.id })}
-                    className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-lg transition-all whitespace-nowrap ${
+                    className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold transition-colors whitespace-nowrap border-b-2 -mb-px ${
                       isActive
-                        ? 'text-emerald-600 border-b-2 border-emerald-600 -mb-px bg-emerald-50/50'
-                        : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                        ? 'text-emerald-700 border-emerald-600'
+                        : 'text-slate-500 border-transparent hover:text-slate-900'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -251,7 +251,7 @@ export default function AdminPanel() {
             </div>
 
             {activeTab === 'stats' && (
-              <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div className="space-y-8 animate-in fade-in duration-200">
                 
                 <div>
                   <h2 className="text-2xl font-bold text-slate-900 tracking-tight">ภาพรวมระบบ (Overview)</h2>
@@ -260,68 +260,68 @@ export default function AdminPanel() {
 
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
                   {/* Users Card */}
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-600 p-6 text-slate-900 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
-                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/10">
+                  <div className="plate plate-lift relative overflow-hidden rounded-2xl p-6 text-slate-900">
+                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/[0.04]">
                       <Users className="w-32 h-32" />
                     </div>
                     <div className="relative z-10">
-                      <div className="flex items-center gap-2 text-slate-900/80 font-medium mb-4">
-                        <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm"><Users className="w-5 h-5 text-slate-900" /></div>
+                      <div className="flex items-center gap-2 text-slate-500 font-medium mb-4">
+                        <div className="p-2 bg-emerald-50 rounded-lg"><Users className="w-5 h-5 text-emerald-700" /></div>
                         ผู้ใช้ทั้งหมด
                       </div>
                       <div className="text-4xl font-extrabold tracking-tight">{stats.totalUsers.toLocaleString()}</div>
-                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-slate-900/90 bg-white/10 w-fit px-2.5 py-1 rounded-full backdrop-blur-sm">
+                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 w-fit px-2.5 py-1 rounded-full">
                         <TrendingUp className="w-3.5 h-3.5" /> +{stats.newUsersToday} วันนี้
                       </div>
                     </div>
                   </div>
 
                   {/* Articles Card */}
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 p-6 text-slate-900 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
-                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/10">
+                  <div className="plate plate-lift relative overflow-hidden rounded-2xl p-6 text-slate-900">
+                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/[0.04]">
                       <FileText className="w-32 h-32" />
                     </div>
                     <div className="relative z-10">
-                      <div className="flex items-center gap-2 text-slate-900/80 font-medium mb-4">
-                        <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm"><FileText className="w-5 h-5 text-slate-900" /></div>
+                      <div className="flex items-center gap-2 text-slate-500 font-medium mb-4">
+                        <div className="p-2 bg-emerald-50 rounded-lg"><FileText className="w-5 h-5 text-emerald-700" /></div>
                         บทความทั้งหมด
                       </div>
                       <div className="text-4xl font-extrabold tracking-tight">{stats.totalArticles.toLocaleString()}</div>
-                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-slate-900/90 bg-white/10 w-fit px-2.5 py-1 rounded-full backdrop-blur-sm">
+                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 w-fit px-2.5 py-1 rounded-full">
                         <Database className="w-3.5 h-3.5" /> เก็บในฐานข้อมูล
                       </div>
                     </div>
                   </div>
 
                   {/* Images Card */}
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-400 to-rose-500 p-6 text-slate-900 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
-                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/10">
+                  <div className="plate plate-lift relative overflow-hidden rounded-2xl p-6 text-slate-900">
+                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/[0.04]">
                       <ImageIcon className="w-32 h-32" />
                     </div>
                     <div className="relative z-10">
-                      <div className="flex items-center gap-2 text-slate-900/80 font-medium mb-4">
-                        <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm"><ImageIcon className="w-5 h-5 text-slate-900" /></div>
+                      <div className="flex items-center gap-2 text-slate-500 font-medium mb-4">
+                        <div className="p-2 bg-emerald-50 rounded-lg"><ImageIcon className="w-5 h-5 text-emerald-700" /></div>
                         รูปภาพทั้งหมด
                       </div>
                       <div className="text-4xl font-extrabold tracking-tight">{stats.totalImages.toLocaleString()}</div>
-                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-slate-900/90 bg-white/10 w-fit px-2.5 py-1 rounded-full backdrop-blur-sm">
+                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 w-fit px-2.5 py-1 rounded-full">
                         <Sparkles className="w-3.5 h-3.5" /> ภาพจาก AI
                       </div>
                     </div>
                   </div>
 
                   {/* API Status Card */}
-                  <div className={`relative overflow-hidden rounded-2xl p-6 text-slate-900 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300 ${stats.apiStatus === 'ใช้งานได้' ? 'bg-gradient-to-br from-emerald-400 to-teal-500' : stats.apiStatus === 'กำลังตรวจสอบ...' ? 'bg-gradient-to-br from-slate-400 to-slate-500' : 'bg-gradient-to-br from-red-500 to-rose-600'}`}>
-                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/10">
+                  <div className={`relative overflow-hidden rounded-2xl p-6 text-slate-900 shadow-lg hover:-translate-y-1 hover:shadow-xl transition-all duration-300 ${stats.apiStatus === 'ใช้งานได้' ? 'bg-emerald-600' : stats.apiStatus === 'กำลังตรวจสอบ...' ? 'bg-emerald-600' : 'bg-emerald-600'}`}>
+                    <div className="absolute right-0 top-0 -mt-4 -mr-4 text-slate-900/[0.04]">
                       <Server className="w-32 h-32" />
                     </div>
                     <div className="relative z-10">
-                      <div className="flex items-center gap-2 text-slate-900/80 font-medium mb-4">
-                        <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm"><Server className="w-5 h-5 text-slate-900" /></div>
+                      <div className="flex items-center gap-2 text-slate-500 font-medium mb-4">
+                        <div className="p-2 bg-emerald-50 rounded-lg"><Server className="w-5 h-5 text-emerald-700" /></div>
                         สถานะ API
                       </div>
                       <div className="text-3xl font-extrabold tracking-tight">{stats.apiStatus}</div>
-                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-slate-900/90 bg-white/10 w-fit px-2.5 py-1 rounded-full backdrop-blur-sm">
+                      <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 w-fit px-2.5 py-1 rounded-full">
                         {stats.apiStatus === 'ใช้งานได้' ? <CheckCircle className="w-3.5 h-3.5" /> : <Activity className="w-3.5 h-3.5" />} ระบบเชื่อมต่อแล้ว
                       </div>
                     </div>
@@ -402,7 +402,7 @@ export default function AdminPanel() {
             )}
 
             {activeTab === 'users' && (
-              <Card className="shadow-lg shadow-slate-200/50 border-slate-100 rounded-2xl">
+              <Card className="rounded-2xl">
                 <CardHeader>
                   <CardTitle className="text-lg text-slate-900">จัดการผู้ใช้</CardTitle>
                 </CardHeader>
@@ -496,7 +496,7 @@ export default function AdminPanel() {
             )}
 
             {activeTab === 'ai-settings' && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div className="space-y-6 animate-in fade-in duration-200">
                 <div>
                   <h2 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                     <Sparkles className="w-6 h-6 text-emerald-600" />
@@ -516,7 +516,7 @@ export default function AdminPanel() {
                 </div>
 
                 {/* Text API Settings */}
-                <Card className="shadow-lg shadow-slate-200/50 border-slate-100 rounded-2xl">
+                <Card className="rounded-2xl">
                   <CardHeader className="bg-slate-50/50 border-b border-slate-100">
                     <CardTitle className="text-lg text-slate-900 flex items-center gap-2">
                       <Type className="w-5 h-5 text-emerald-600" />

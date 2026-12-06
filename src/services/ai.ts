@@ -697,8 +697,7 @@ ${config.formattingLists !== false ? '- Use lists (bulleted or numbered) where a
 - Headings Case: ${config.headingCase === 'lower' ? 'use lower case for all headings' : config.headingCase === 'sentence' ? 'Use Sentence case for all headings' : 'Use Title Case for all Headings'}
 
 STRUCTURE RULES:
-${config.outline && config.outline.length > 0 ? `OUTLINE STRUCTURE (MUST FOLLOW EXACTLY):
-- ${config.outline.join('\n- ')}\n` : ''}
+${config.outline && config.outline.length > 0 ? `OUTLINE STRUCTURE (MUST FOLLOW EXACTLY, IN THIS ORDER; "##" = H2 main section, "###" = H3 sub-section under the previous H2):\n${config.outline.map(o => o.startsWith('### ') ? o : `## ${o}`).join('\n')}\n` : ''}
 ${config.keyTakeaways !== false ? `- Include a "${isThai ? 'สรุปประเด็นสำคัญ' : 'Key Takeaways'}" bulleted list at the beginning (after the H1 and intro).` : ''}
 ${config.cta ? `- Add a Call-to-Action (CTA) section with an H3 pointing to this URL: ${config.cta}` : ''}
 ${config.conclusion !== false ? `- Always end with a "${isThai ? 'บทสรุป' : 'Conclusion'}" section as the last H2.` : ''}

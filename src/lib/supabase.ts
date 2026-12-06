@@ -30,7 +30,17 @@ if (isDummy) {
       signInWithOtp: async () => ({ data: {}, error: null }),
       signInWithOAuth: async () => ({ data: {}, error: null }),
       signOut: async () => ({ error: null }),
-    }
+      getSession: async () => ({ data: { session: null }, error: null }),
+      refreshSession: async () => ({ data: { session: null }, error: null }),
+    },
+    from: () => {
+      const result = { data: [], error: null };
+      const chain: any = new Proxy(function () {}, {
+        get: (_t, prop) => (prop === 'then' ? (res: any) => Promise.resolve(result).then(res) : chain),
+        apply: () => chain,
+      });
+      return chain;
+    },
   } as any;
 } else {
   client = createClient(supabaseUrl, supabaseAnonKey);
