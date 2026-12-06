@@ -241,7 +241,7 @@ async function resolvePromptUrls(promptText: string): Promise<string> {
 }
 
 // Concurrency limiter สำหรับรูปภาพ — จำกัดไม่เหนือ 3 รูปพร้อมกัน เพื่อไม่ให้เกิน browser connection limit
-const MAX_CONCURRENT_IMAGES = 5;
+const MAX_CONCURRENT_IMAGES = 3;
 const imageQueue: Array<{ fn: () => Promise<string>; resolve: (v: string) => void; reject: (e: Error) => void }> = [];
 let imageQueueRunning = 0;
 
@@ -291,12 +291,14 @@ async function generateSingleImage(
 
   const imageRequestModel = '__GLOBAL_IMAGE__';
 
-  // Retry สูงสุด 2 ครั้ง สำหรับ network errors
+  // Retry สูงสุด 4 ครั้ง สำหรับ network errors / 429 / 5xx (backoff เพิ่มขึ้นเรื่อยๆ)
   let lastError: any = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const MAX_ATTEMPTS = 4;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     try {
       const imgAbort = new AbortController();
-      const imgTimeout = setTimeout(() => imgAbort.abort(), 60000); // 60 วินาที
+      // ต้องมากกว่า timeout ฝั่ง server (180 วินาที) ไม่งั้นจะ abort ก่อนแล้ว retry ซ้ำโดยเสียเงินเปล่า
+      const imgTimeout = setTimeout(() => imgAbort.abort(), 200000);
       const imageRes = await fetch('/api/gemini/generate', {
         method: "POST",
         headers: {
@@ -350,14 +352,18 @@ async function generateSingleImage(
       throw new Error("ระบบสร้างรูปภาพสำเร็จแต่ไม่พบข้อมูลภาพ");
     } catch (err: any) {
       lastError = err;
-      // Retry สำหรับ network errors เท่านั้น (ไม่ retry สำหรับ 429, 403, quota)
       const msg = err?.message || '';
-      if (msg.includes('429') || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('403') || msg.includes('overdue') || msg.includes('Forbidden')) {
-        throw err; // ไม่ retry quota/account errors
+      // quota หมด / บัญชีมีปัญหา / content filter → retry ไม่ช่วย
+      const isFatal = msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('403') || msg.includes('overdue') || msg.includes('Forbidden') || msg.includes('content filter');
+      if (isFatal) {
+        throw err;
       }
-      if (attempt < 2) {
-        console.warn(`[Image ${index}] Attempt ${attempt + 1} failed: ${msg}, retrying in 2s...`);
-        await new Promise(r => setTimeout(r, 2000));
+      // 429 (rate limit ชั่วคราว) และอื่นๆ → รอแล้วลองใหม่ 429 รอนานกว่า
+      if (attempt < MAX_ATTEMPTS - 1) {
+        const isRateLimit = msg.includes('429');
+        const delayMs = (isRateLimit ? 5000 : 2000) * (attempt + 1);
+        console.warn(`[Image ${index}] Attempt ${attempt + 1} failed: ${msg}, retrying in ${delayMs / 1000}s...`);
+        await new Promise(r => setTimeout(r, delayMs));
       }
     }
   }
@@ -471,6 +477,37 @@ function parseImageMatch(rawPrompt: string, rawAr: string | undefined, fallbackA
   return { prompt, ar };
 }
 
+// ท่าเปิดบทความ (intro) — สุ่มให้แต่ละบทความใช้ท่าไม่ซ้ำกัน เพื่อไม่ให้บทนำเหมือนกันเมื่อหัวข้อคล้ายกัน
+const INTRO_STYLES: string[] = [
+  'Open with a vivid, concrete micro-scene (2-3 sentences) of one specific person in one specific situation related to the topic, then widen out to the topic.',
+  'Open with a surprising, specific fact or number about the topic (only if you are confident it is accurate; otherwise use a relatable observation), then explain why it matters.',
+  'Open with a common mistake or misconception people hold about the topic, bluntly challenge it, then promise the correct view.',
+  'Open with a short, sharp declarative statement (under 12 words) that takes a clear position, then support it in the following sentences.',
+  'Open with a brief real-world cost/consequence of getting this topic wrong (time, money, safety, quality), then pivot to what the reader will learn.',
+  'Open with a "before vs after" contrast: how things look when handled badly versus handled well, then lead into the article.',
+  'Open by naming the exact decision the reader is stuck on, and say what this article will help them decide.',
+  'Open with a short analogy or comparison from everyday life that makes the topic instantly understandable, then connect it back.',
+  'Open mid-story: start with a brief problem someone ran into, as if continuing a conversation, then introduce the topic.',
+  'Open with a direct question that is specific to this keyword (NOT a generic "have you ever wondered"), then answer the gist in one sentence.',
+  'Open with a short list-style teaser in prose: name 2-3 things the reader usually overlooks about this topic, then say the article covers them.',
+  'Open with a quick history/trend observation specific to this topic in this market, in one or two sentences, then bring it to the present need.',
+  'Open with a practical "if you only have 30 seconds" answer to the keyword, then invite the reader to read on for the details.',
+  'Open with the reader\'s emotion or frustration around this topic (acknowledge it honestly, without exaggeration), then offer a path forward.',
+];
+
+// สับไพ่แล้วแจกทีละใบ — ทำให้หลายบทความที่สร้างต่อเนื่องในเซสชันเดียวกันไม่ได้ท่าซ้ำ (จนกว่าจะครบทุกท่า)
+let introStyleDeck: number[] = [];
+function pickIntroStyle(): string {
+  if (introStyleDeck.length === 0) {
+    introStyleDeck = INTRO_STYLES.map((_, i) => i);
+    for (let i = introStyleDeck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [introStyleDeck[i], introStyleDeck[j]] = [introStyleDeck[j], introStyleDeck[i]];
+    }
+  }
+  return INTRO_STYLES[introStyleDeck.pop()!];
+}
+
 export async function generateArticle(
   keyword: string,
   title: string | undefined,
@@ -525,6 +562,8 @@ export async function generateArticle(
     resolvePromptUrls(config.imageApiPrompt || '')
   ]);
 
+  const introStyle = pickIntroStyle();
+
   const systemPrompt = `You are an expert SEO article writer. Your task is to write a highly optimized, engaging, and informative article.
 Language: ${isThai ? 'Thai' : 'English'}
 Target Country: ${config.targetCountry === 'thailand' ? 'Thailand' : 'United States (Default)'}
@@ -541,6 +580,13 @@ Apply the chosen framework organically to the article structure.` : config.copyw
 
 ${resolvedTextApiPrompt ? `CUSTOM USER INSTRUCTIONS FOR TEXT GENERATION (IMPORTANT):
 ${resolvedTextApiPrompt}\n` : ''}
+
+INTRODUCTION RULES (IMPORTANT — the intro must feel unique to THIS article):
+- Intro style for this article: ${introStyle}
+- The first sentence must be specific to the keyword "${keyword}" and could NOT be pasted unchanged into an article on a different topic.
+- Do NOT start with a generic scene-setting opener. FORBIDDEN opening patterns: ${isThai ? '"ในยุคที่...", "ในปัจจุบัน...", "ในโลกที่...", "ในยุคดิจิทัล...", "ไม่ว่าคุณจะ...", "เคยสงสัยไหมว่า...", "หลายคนอาจ...", "ปัจจุบัน...เป็นที่นิยม", "เมื่อพูดถึง..."' : '"In today\'s fast-paced world", "In the ever-evolving...", "In the digital age", "Have you ever wondered", "Whether you\'re a ... or a ...", "When it comes to...", "Are you looking for..."'}.
+- Do NOT reuse stock phrases or the same sentence rhythm that you would use for other articles on similar topics. Vary sentence length and structure.
+- Keep the intro concise (about 80-150 words); no filler, and do not just restate the title.
 
 KEYWORD INTEGRATION:
 - You MUST naturally weave the "Primary Keyword" and all "Secondary Keywords" into the content.
@@ -840,6 +886,7 @@ Output the article in Markdown format. Use proper heading tags (H1, H2, H3), bul
       }
 
       const replacements: string[] = new Array(matches.length);
+      const failedImages: Array<{ i: number; prompt: string; ar: string; fatal: boolean }> = [];
       const imagePromises = matches.map(async (match, i) => {
         const parsed = parseImageMatch(match[1], match[2], config.aspectRatio || '1:1');
         const imagePrompt = parsed.prompt;
@@ -866,10 +913,23 @@ Output the article in Markdown format. Use proper heading tags (H1, H2, H3), bul
           } else {
             replacements[i] = `> *(รูปภาพถูกข้าม: ${errorMsg})*`;
           }
+          failedImages.push({ i, prompt: imagePrompt, ar, fatal: /quota|403|Forbidden|overdue|content filter/.test(errorMsg) });
         }
       });
 
       await Promise.all(imagePromises);
+
+      // รอบสุดท้าย: สร้างซ้ำเฉพาะรูปที่ล้มเหลว (ข้ามพวก quota/403/content filter ที่ลองซ้ำไม่ช่วย)
+      // หน้าปก (index 0) มาก่อนเสมอ เพราะเรียงตาม index
+      const retryable = failedImages.filter(f => !f.fatal).sort((a, b) => a.i - b.i);
+      if (retryable.length > 0) {
+        console.warn(`[Image] ${retryable.length} รูปล้มเหลว กำลังลองสร้างซ้ำรอบสุดท้าย`);
+        await Promise.all(retryable.map(async (f) => {
+          try {
+            replacements[f.i] = await scheduleImage(() => generateSingleImage(f.i, f.prompt, f.ar, config, resolvedImageApiPrompt));
+          } catch { /* คงข้อความ "ถูกข้าม" เดิมไว้ */ }
+        }));
+      }
 
       let i = 0;
       finalMarkdown = finalMarkdown.replace(new RegExp(IMAGE_MARKER_REGEX.source, 'g'), () => replacements[i++]);
