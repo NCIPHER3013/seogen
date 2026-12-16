@@ -5,6 +5,9 @@ import express from "express";
 import cors from "cors";
 import https from "https";
 import { createClient } from "@supabase/supabase-js";
+import { isPrivateOrUnsafeUrl } from "./urlSafety";
+import { registerKeywordRoutes } from "./keywordSuggest";
+import { registerWordPressRoutes } from "./wordpressRoutes";
 
 export type CropWatermark = (buf: Buffer) => Promise<Buffer>;
 
@@ -21,6 +24,86 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
   app.use(cors());
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+  // DB connection สำหรับ admin (bypass RLS) ผ่าน REST API (หลีกเลี่ยงปัญหา IPv4 Timeout บน Netlify/AWS Lambda)
+  const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
+  const supabaseServiceKey = process.env.SUPABASE_SECRET_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseAdmin = supabaseUrl && supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey, {
+    // ฝั่ง server ไม่ต้องเก็บ session และ Workers ห้ามตั้ง timer ตอนเริ่มระบบ
+    auth: { persistSession: false, autoRefreshToken: false },
+  }) : null;
+
+
+
+  // ===== การยืนยันตัวตน =====
+  // ทุก /api/* ต้องแนบ "Authorization: Bearer <Supabase access token>"
+  // แอดมินดูจาก app_metadata.role (ผู้ใช้แก้เองไม่ได้) หรืออีเมลใน env ADMIN_EMAILS (คั่นด้วย ,)
+  // ห้ามใช้ user_metadata ตัดสินสิทธิ์ เพราะผู้ใช้แก้ผ่าน supabase.auth.updateUser() ได้เอง
+  const adminEmails = (process.env.ADMIN_EMAILS || '')
+    .split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+
+  const isAdminUser = (user: any): boolean =>
+    user?.app_metadata?.role === 'admin' ||
+    (!!user?.email && adminEmails.includes(String(user.email).toLowerCase()));
+
+  async function requireUser(req: any, res: any, next: any) {
+    try {
+      if (!supabaseAdmin) return res.status(500).json({ error: 'DB not configured' });
+      const header = String(req.headers.authorization || '');
+      const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+      if (!token) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' });
+      const { data, error } = await supabaseAdmin.auth.getUser(token);
+      if (error || !data?.user) return res.status(401).json({ error: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' });
+      req.user = data.user;
+      next();
+    } catch (e: any) {
+      res.status(401).json({ error: 'ตรวจสอบตัวตนไม่สำเร็จ' });
+    }
+  }
+
+  function requireAdmin(req: any, res: any, next: any) {
+    if (!isAdminUser(req.user)) return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบ' });
+    next();
+  }
+
+  // จำกัดจำนวนคำขอต่อผู้ใช้ (นับในหน่วยความจำของแต่ละ instance — กันการยิงรัวขั้นพื้นฐาน)
+  function rateLimit(max: number, windowMs: number) {
+    const hits = new Map<string, { count: number; reset: number }>();
+    return (req: any, res: any, next: any) => {
+      const key = req.user?.id || req.ip || 'anon';
+      const now = Date.now();
+      const entry = hits.get(key);
+      if (!entry || entry.reset < now) {
+        hits.set(key, { count: 1, reset: now + windowMs });
+        if (hits.size > 5000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
+        return next();
+      }
+      if (++entry.count > max) {
+        res.setHeader('Retry-After', String(Math.ceil((entry.reset - now) / 1000)));
+        return res.status(429).json({ error: 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่' });
+      }
+      next();
+    };
+  }
+
+  // ทุก route ใต้ /api ต้องล็อกอิน · /api/admin ต้องเป็นแอดมินด้วย · route AI จำกัดอัตรา
+  app.use('/api', requireUser);
+  app.use('/api/admin', requireAdmin);
+  const aiLimit = rateLimit(300, 10 * 60 * 1000);
+  app.use(['/api/gemini', '/api/proxy', '/api/fetch-url'], aiLimit);
+
+  // คำค้นจริงจาก Google สำหรับ Topical Map
+  app.use('/api/keywords', rateLimit(40, 10 * 60 * 1000));
+  registerKeywordRoutes(app);
+
+  // WordPress: จัดการเว็บไซต์และเผยแพร่
+  app.use(['/api/sites', '/api/wp'], rateLimit(60, 10 * 60 * 1000));
+  registerWordPressRoutes(app, supabaseAdmin, { credKey: process.env.WP_CRED_KEY || '' });
+
+  // ข้อมูลผู้ใช้ปัจจุบัน (หน้าเว็บใช้ตัดสินว่าแสดงเมนูแอดมินไหม)
+  app.get('/api/me', (req: any, res) => {
+    res.json({ id: req.user.id, email: req.user.email, isAdmin: isAdminUser(req.user) });
+  });
 
   // ใช้ https module โดยตรงเพื่อหลีกเลี่ยง Headers Timeout Error ของ Node.js native fetch
   function fetchHttpsJson(url: string, body: string, headers: Record<string, string>, timeoutMs = 600000): Promise<{ status: number; data: any }> {
@@ -392,14 +475,6 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
     }
   });
 
-  // Global error handler
-  app.use((err: any, req: any, res: any, _next: any) => {
-    console.error(`[Server] Unhandled error on ${req.method} ${req.url}:`, err.message, err.stack);
-    if (!res.headersSent) {
-      res.status(500).json({ error: err.message || "Internal Server Error" });
-    }
-  });
-
   // Streaming text generation endpoint (SSE) — ใช้ https module เพื่อหลีกเลี่ยง Headers Timeout Error
   app.post("/api/gemini/stream-text", async (req, res) => {
     try {
@@ -540,15 +615,6 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
     }
   });
 
-  // DB connection สำหรับ admin (bypass RLS) ผ่าน REST API (หลีกเลี่ยงปัญหา IPv4 Timeout บน Netlify/AWS Lambda)
-  const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
-  const supabaseServiceKey = process.env.SUPABASE_SECRET_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
-  const supabaseAdmin = supabaseUrl && supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey, {
-    // ฝั่ง server ไม่ต้องเก็บ session และ Workers ห้ามตั้ง timer ตอนเริ่มระบบ
-    auth: { persistSession: false, autoRefreshToken: false },
-  }) : null;
-
-
   // ===== Helper: ดึง global AI settings จาก DB =====
   type GlobalAISettings = {
     text_api_key: string | null;
@@ -585,7 +651,7 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
       const { data: authData, error: authError } = await supabaseAdmin.auth.admin.listUsers();
       if (authError) throw new Error(authError.message);
 
-      const authMap = new Map(authData.users.map(u => [u.id, u.user_metadata?.role || 'user'] as const));
+      const authMap = new Map(authData.users.map(u => [u.id, isAdminUser(u) ? 'admin' : 'user'] as const));
       const combined = (usersData || []).map(u => ({ ...u, role: authMap.get(u.id) || 'user' }));
       res.json(combined);
     } catch (e: any) {
@@ -598,9 +664,14 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
     try {
       if (!supabaseAdmin) return res.status(500).json({ error: 'DB not configured' });
       const { userId, role } = req.body;
-      if (!userId || !role) return res.status(400).json({ error: 'Missing userId or role' });
+      if (!userId || !['user', 'admin'].includes(role)) return res.status(400).json({ error: 'Missing userId or invalid role' });
+      if (userId === (req as any).user.id && role !== 'admin') return res.status(400).json({ error: 'ลดสิทธิ์ตัวเองไม่ได้' });
 
-      const { data, error } = await supabaseAdmin.auth.admin.updateUserById(userId, { user_metadata: { role } });
+      // เก็บใน app_metadata (ผู้ใช้แก้เองไม่ได้) และล้างค่าเก่าใน user_metadata
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: { role },
+        user_metadata: { role: null },
+      });
       if (error) throw new Error(error.message);
 
       res.json({ success: true, message: `Role updated to ${role}` });
@@ -678,7 +749,8 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
   app.post("/api/ensure-user", async (req, res) => {
     try {
       if (!supabaseAdmin) return res.status(500).json({ error: 'DB not configured' });
-      const { id, email } = req.body;
+      // ใช้ตัวตนจาก token เท่านั้น ไม่เชื่อค่าที่ส่งมาใน body
+      const { id, email } = (req as any).user;
       if (!id || !email) return res.status(400).json({ error: 'Missing id or email' });
       
       const { error } = await supabaseAdmin.from('users').upsert({
@@ -697,9 +769,12 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
     try {
       if (!supabaseAdmin) return res.status(500).json({ error: 'DB not configured' });
       const { id, word_credits, image_credits, subscription_tier } = req.body;
-      
+      if (!id) return res.status(400).json({ error: 'Missing id' });
+      const nonNegInt = (v: any) => Number.isInteger(Number(v)) && Number(v) >= 0;
+      if (!nonNegInt(word_credits) || !nonNegInt(image_credits)) return res.status(400).json({ error: 'เครดิตต้องเป็นจำนวนเต็มไม่ติดลบ' });
+
       const { error } = await supabaseAdmin.from('users').update({
-        word_credits, image_credits, subscription_tier
+        word_credits: Number(word_credits), image_credits: Number(image_credits), subscription_tier: String(subscription_tier || 'free')
       }).eq('id', id);
 
       if (error) throw new Error(error.message);
@@ -803,34 +878,6 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
     }
   });
 
-  // SSRF protection: ตรวจ URL ก่อน fetch เพื่อป้องกันการเข้าถึงระบบภายใน
-  function isPrivateOrUnsafeUrl(rawUrl: string): boolean {
-    try {
-      const parsed = new URL(rawUrl);
-      // อนุญาตเฉพาะ http/https เท่านั้น
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return true;
-      const host = parsed.hostname.toLowerCase();
-      // บล็อก localhost และ .local
-      if (host === 'localhost' || host.endsWith('.local')) return true;
-      // บล็อก IPv6 loopback และ link-local/private
-      if (host === '::1' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) return true;
-      // ตรวจ IPv4 (ทั้งหมดที่เป็น IP เปล่าๆ ไม่ใช่ domain)
-      const ipMatch = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-      if (ipMatch) {
-        const [a, b] = ipMatch.slice(1).map(Number);
-        if (a === 0) return true;                              // 0.0.0.0/8
-        if (a === 10) return true;                             // 10.0.0.0/8 (private)
-        if (a === 127) return true;                            // 127.0.0.0/8 (loopback)
-        if (a === 169 && b === 254) return true;               // 169.254.0.0/16 (link-local / cloud metadata)
-        if (a === 172 && b >= 16 && b <= 31) return true;      // 172.16.0.0/12 (private)
-        if (a === 192 && b === 168) return true;               // 192.168.0.0/16 (private)
-        if (a >= 224) return true;                             // multicast / reserved
-      }
-      return false;
-    } catch {
-      return true; // URL ไม่ valid → ถือว่าไม่ปลอดภัย
-    }
-  }
 
   app.post("/api/fetch-url", async (req, res) => {
     try {
@@ -855,6 +902,14 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
     } catch (error: any) {
       console.error("fetch-url error:", error);
       res.status(500).json({ error: error.message || "Failed to fetch URL" });
+    }
+  });
+
+  // Global error handler
+  app.use((err: any, req: any, res: any, _next: any) => {
+    console.error(`[Server] Unhandled error on ${req.method} ${req.url}:`, err.message, err.stack);
+    if (!res.headersSent) {
+      res.status(500).json({ error: err.message || "Internal Server Error" });
     }
   });
 

@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
 import Dashboard from './pages/Dashboard';
-import CampaignSetup from './pages/CampaignSetup';
+import CampaignPage from './pages/CampaignPage';
+import Sites from './pages/Sites';
 import ArticleEditor from './pages/ArticleEditor';
 import AdminPanel from './pages/AdminPanel';
 import Articles from './pages/Articles';
@@ -23,10 +24,11 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/campaign/new" element={<CampaignSetup />} />
+        <Route path="/campaign/new" element={<CampaignPage />} />
         <Route path="/article/:id" element={<ArticleEditor />} />
         <Route path="/admin" element={<AdminPanel />} />
         <Route path="/articles" element={<Articles />} />
+        <Route path="/sites" element={<Sites />} />
         <Route path="/topical-map" element={<TopicalMap />} />
         
         {/* Placeholder for missing routes */}

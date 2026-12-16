@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiFetch } from '@/lib/api';
 import { Map, Loader2, Sparkles, Building, Target, CheckCircle2, FileText, ChevronDown, List, Plus, Save, Trash2, FolderOpen } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -24,6 +25,15 @@ import remarkGfm from 'remark-gfm';
 import mermaid from 'mermaid';
 import { supabase } from '@/lib/supabase';
 import { fetchProjects, saveProject, deleteProject, TopicalMapProject } from '@/lib/topical_maps';
+import ProjectBar from '@/components/ProjectBar';
+import SendToCampaign from '@/components/SendToCampaign';
+import {
+  activeProjectKey, createProject, listProjects, loadWorkspace, renameProject, scopeFor, type Project,
+} from '@/lib/campaignSync';
+import { addToCampaign, fetchMapLinks, fetchQueuedKeys, linkMap, parseTitles, type PlanItem } from '@/lib/topicalCampaign';
+import type { Suggestion } from '../../server/keywordSuggest';
+import TopicalMindMap from '@/components/TopicalMindMap';
+import { parseMindmap } from '@/lib/mindmap';
 
 // System prompt text based on user requirements
 const TOPICAL_MAP_SYSTEM_PROMPT = `คุณคือ Business Consult และผู้ช่วยทำงาน SEO Expert เชิงลึก คุณทำหน้าที่ ค้นหาข้อมูล ใช้ข้อมูลจากประเทศไทยและพฤติกรรมของคนไทยเป็นหลัก ทำการวิเคราะห์ข้อมูล ช่วงวางแผน และนำเสนอข้อมูลอย่างตรงประเด็นกระชับ เคารพเวลาผู้ฟัง 
@@ -71,9 +81,11 @@ Step 5.4 : Transactional Keywords
 ---STEP_6---
 Title for Parent & Child Structure (รวม 100 บทความ นำเสนอทีละ Cluster)
 present_format: 
-- Title [Keywords of content]
-- Title [Keywords of content]
+- Title [คีย์เวิร์ด]
+- Title [คีย์เวิร์ด]
 (ต้องใช้เครื่องหมาย - นำหน้าและขึ้นบรรทัดใหม่ทุกหัวข้อ ห้ามพิมพ์ติดกันเด็ดขาด)
+**กฎของคีย์เวิร์ดในวงเล็บ (สำคัญมาก):** ก่อนเขียนหัวข้อ ให้กำหนด "ชุดคีย์เวิร์ดของผัง" 36 คำก่อน คือ 6 กลุ่ม (Informational, Commercial, Navigational, Transactional, Local_SEO, FAQ_Support) กลุ่มละ 6 คำ แล้วทุกหัวข้อต้องใส่คีย์เวิร์ดในวงเล็บเพียง 1 คำ โดยคัดลอกจากชุดนี้ให้ตรงทุกตัวอักษร ห้ามคิดคำอื่น ทุกคำในชุดต้องมีอย่างน้อย 2 หัวข้อ
+คีย์เวิร์ดทุกคำในชุดต้อง**ขยายจาก "คีย์เวิร์ดเป้าหมายหลัก"** และพูดถึงเรื่องเดียวกัน โดยมีแกนของคีย์เวิร์ดหลักอยู่ในคำเสมอ (ดูข้อกำหนดท้ายข้อมูลตัวแปร) ห้ามใช้หัวข้อการตลาดทั่วไปที่ไม่ได้ถามถึงคีย์เวิร์ดหลัก และห้ามใช้คำช่องทางติดต่อเป็นคีย์เวิร์ด (facebook, line, เบอร์โทร, ที่อยู่)
 
 ---STEP_7---
 Content Brief for Parent/Pillar Content
@@ -85,10 +97,10 @@ Content Brief for Child Content
 
 ---MINDMAP---
 สุดท้าย ให้วาดแผนผัง Topical Map สรุปคีย์เวิร์ดทั้งหมด โดยใช้โค้ด Mermaid ประเภท Mind Map (mindmap) 
-ให้แกนกลางคือ Pillar Page ของธุรกิจ และ**ต้องแตกแขนงออกเป็น 6 กิ่งหลัก** ตามกลุ่มด้านล่างนี้ และในแต่ละกิ่งหลักให้แตกใบย่อยเป็น **"Keyword ที่ลูกค้าใช้ค้นหาจริง" (Real SEO Keywords)** กิ่งละ 5-6 อัน เป็นอย่างน้อย เพื่อความสมบูรณ์ของแผนผัง
+ให้แกนกลางคือ Pillar Page ของธุรกิจ และ**ต้องแตกแขนงออกเป็น 6 กิ่งหลัก** ตามกลุ่มด้านล่างนี้ และในแต่ละกิ่งหลักให้แตกใบย่อยเป็น **"Keyword ที่ลูกค้าใช้ค้นหาจริง" (Real SEO Keywords)** กิ่งละ 6 อัน โดย**ต้องเป็น "ชุดคีย์เวิร์ดของผัง" 36 คำเดียวกับในวงเล็บของ Step 6 คัดลอกให้ตรงทุกตัวอักษร**
 **สำคัญมากสำหรับ Mind Map:** 
 1. ข้อความในกล่องใบย่อย (Leaf nodes) ต้องเป็น **Keyword เต็มๆ ที่นำไปทำ SEO ได้จริง** (เช่น "รับทำเลเซอร์ ราคาถูก", "ร้านเลเซอร์ ใกล้ฉัน") **ห้ามใส่แค่คำธรรมดาสั้นๆ** เช่น "ราคาถูก", "กรุงเทพ", "รีวิว" เด็ดขาด (แต่พยายามรักษายาวไม่เกิน 3-5 คำ เพื่อไม่ให้แผนผังล้น)
-2. **ห้ามใช้คำซ้ำกันเด็ดขาด (No Duplicate Words)** ในทุกๆ กล่องย่อย (แม้จะอยู่คนละกิ่ง) ให้ใช้คำที่แตกต่างกันเล็กน้อย เพื่อป้องกันระบบวาดกราฟิก Error (เช่น ถ้ารีวิวแล้ว ห้ามมีคำว่ารีวิวซ้ำในกิ่งอื่น)
+2. ห้ามมีกล่องย่อยที่ข้อความซ้ำกันทั้งคำ (แม้จะอยู่คนละกิ่ง)
 
 ตัวอย่างโค้ด Mermaid Mindmap ที่ต้องการ (ต้องมี 6 กิ่งหลักตามนี้):
 \`\`\`mermaid
@@ -97,7 +109,7 @@ mindmap
     Informational((Informational))
       วิธีเลือกซื้อสินค้า
       สินค้าคืออะไร
-      ... (เพิ่ม Keyword ให้ถึง 5-6 อัน)
+      ... (ให้ครบ 6 อัน)
     Commercial((Commercial))
       รีวิวสินค้าพันทิป
       เปรียบเทียบสินค้าราคา
@@ -230,11 +242,89 @@ export default function TopicalMap() {
   const [error, setError] = useState('');
   const mermaidRef = useRef<HTMLDivElement>(null);
 
+  // โปรเจ็กต์ชุดเดียวกับหน้าแคมเปญ (null = ยังเชื่อมฐานข้อมูลไม่ได้)
+  const [space, setSpace] = useState<{ userId: string; workspaceId: string; projects: Project[]; campaignId: string } | null>(null);
+  const [links, setLinks] = useState<Record<string, string[]>>({});
+  const [queued, setQueued] = useState<Set<string>>(new Set());
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [suggestError, setSuggestError] = useState('');
+
   // Load Projects on Mount
   useEffect(() => {
     loadProjects();
+    openSpace();
     mermaid.initialize({ startOnLoad: false, theme: 'default' });
   }, []);
+
+  const openSpace = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { workspaceId, projects: list } = await loadWorkspace();
+      const wanted = localStorage.getItem(activeProjectKey(user.id));
+      const current = list.find(p => p.id === wanted) || list.find(p => p.is_default) || list[0];
+      setLinks(await fetchMapLinks(workspaceId));
+      setSpace({ userId: user.id, workspaceId, projects: list, campaignId: current.id });
+      setQueued(await fetchQueuedKeys(current.id));
+    } catch (e) {
+      console.warn('[TopicalMap] ไม่ได้เชื่อมโปรเจ็กต์:', e);
+    }
+  };
+
+  const selectCampaign = async (campaignId: string, projectList?: Project[]) => {
+    if (!space) return;
+    localStorage.setItem(activeProjectKey(space.userId), campaignId);
+    setSpace({ ...space, projects: projectList || space.projects, campaignId });
+    handleProjectSelect('new');
+    try {
+      setQueued(await fetchQueuedKeys(campaignId));
+    } catch (e) {
+      console.warn('[TopicalMap] อ่านคิวไม่ได้:', e);
+    }
+  };
+
+  const attachMap = async (mapId: string) => {
+    if (!space) return;
+    try {
+      await linkMap(space.campaignId, mapId);
+      setLinks(await fetchMapLinks(space.workspaceId));
+    } catch (e) {
+      console.warn('[TopicalMap] ผูกแผนกับโปรเจ็กต์ไม่สำเร็จ:', e);
+      setError('บันทึกแผนแล้ว แต่จัดเข้าโปรเจ็กต์ไม่สำเร็จ ลองกดย้ายเข้าโปรเจ็กต์จากรายการด้านซ้าย');
+    }
+  };
+
+  const loadSuggestions = async (seed: string) => {
+    if (!seed.trim()) return [] as Suggestion[];
+    setLoadingSuggestions(true);
+    setSuggestError('');
+    try {
+      const res = await apiFetch('/api/keywords/suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'ดึงคำค้นจาก Google ไม่ได้');
+      setSuggestions(data.suggestions);
+      return data.suggestions as Suggestion[];
+    } catch (e: any) {
+      setSuggestError(e.message || 'ดึงคำค้นจาก Google ไม่ได้');
+      return [] as Suggestion[];
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  };
+
+  const sendToCampaign = async (items: PlanItem[]) => {
+    const project = space!.projects.find(p => p.id === space!.campaignId)!;
+    const count = await addToCampaign({
+      userId: space!.userId, workspaceId: space!.workspaceId, campaignId: project.id, scope: scopeFor(space!.userId, project),
+    }, items);
+    setQueued(await fetchQueuedKeys(project.id));
+    return count;
+  };
 
   const loadProjects = async () => {
     const data = await fetchProjects();
@@ -243,6 +333,8 @@ export default function TopicalMap() {
 
   const handleProjectSelect = (id: string) => {
     setSelectedProjectId(id);
+    setSuggestions([]);
+    setSuggestError('');
     if (id === 'new') {
       setFormData({
         projectName: '',
@@ -295,6 +387,7 @@ export default function TopicalMap() {
     if (saved) {
       await loadProjects();
       setSelectedProjectId(saved.id);
+      if (targetId === 'new') await attachMap(saved.id);
     } else {
       setError('บันทึกไม่สำเร็จ กรุณาลองใหม่');
     }
@@ -335,9 +428,6 @@ export default function TopicalMap() {
     }
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token || '';
-
       const userData = `ข้อมูลตัวแปร:
 1. คีย์เวิร์ดเป้าหมายหลัก: ${formData.keyword}
 2. ชื่อแบรนด์/บริษัท: ${formData.brand}
@@ -346,18 +436,27 @@ export default function TopicalMap() {
 5. กลุ่มลูกค้าเป้าหมาย: ${formData.targetAudience || 'วิเคราะห์ให้เหมาะสมกับธุรกิจ'}
 6. ข้อมูลเพิ่มเติม: ${formData.additionalInfo || 'ไม่มี'}`;
 
-      const prompt = `${TOPICAL_MAP_SYSTEM_PROMPT}\n\n${userData}\n\nเริ่มทำงานได้เลย ห้ามลืมใส่ Tag ---STEP_2--- ฯลฯ เด็ดขาด`;
+      // แกนของคำหลัก เช่น "บริษัทรับทำเว็บไซต์" → "รับทำเว็บไซต์" ทุกคีย์เวิร์ดต้องมีแกนนี้ จะได้ไม่หลุดเรื่อง
+      const core = formData.keyword.trim().replace(/^(บริษัท|โรงงาน|ห้างหุ้นส่วน)\s*/, '') || formData.keyword.trim();
+      const keywordRule = `\n\nข้อกำหนดคีย์เวิร์ด (สำคัญที่สุด): คีย์เวิร์ดทุกคำใน Step 6 และ Mind Map ต้องมีคำว่า "${core}" อยู่ในคำแบบตรงตัว เช่น "${core} ราคา", "${core} ที่ไหนดี" ห้ามย่อเหลือแค่คำขยาย`;
+
+      // ใช้คำที่คนค้นจริงเป็นฐานของแผน (ดึงไม่ได้ก็สร้างต่อได้)
+      const real = await loadSuggestions(formData.keyword);
+      const realData = real.length
+        ? `\n\nคำที่คนค้นจริงบน Google ตอนนี้ (ใช้เป็นฐานของ Keyword Research และหัวข้อใน Step 6 ก่อนคำที่คิดเอง และห้ามแต่งตัวเลขยอดค้นหา):\n${real.slice(0, 40).map(s => `- ${s.keyword}`).join('\n')}`
+        : '';
+
+      const prompt = `${TOPICAL_MAP_SYSTEM_PROMPT}\n\n${userData}${keywordRule}${realData}\n\nเริ่มทำงานได้เลย ห้ามลืมใส่ Tag ---STEP_2--- ฯลฯ เด็ดขาด`;
 
       // Scroll down slightly to show the result area starting to load
       setTimeout(() => {
         window.scrollTo({ top: document.getElementById('result-section')?.offsetTop ? document.getElementById('result-section')!.offsetTop - 100 : 500, behavior: 'smooth' });
       }, 100);
 
-      const response = await fetch('/api/proxy/completions', {
+      const response = await apiFetch('/api/proxy/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           messages: [{ role: 'user', content: prompt }]
@@ -466,8 +565,53 @@ export default function TopicalMap() {
     }
   };
 
+  const activeProject = space?.projects.find(p => p.id === space.campaignId);
+  const linkedIds = new Set(Object.values(links).flat());
+  const plansHere = space ? projects.filter(p => links[space.campaignId]?.includes(p.id)) : projects;
+  const unfiled = space ? projects.filter(p => !linkedIds.has(p.id)) : [];
+  const titles = parseTitles(parsedSections.find(s => s.id === 'STEP_6')?.content || '');
+
+  const planRow = (pr: TopicalMapProject, filed: boolean) => {
+    const active = pr.id === selectedProjectId;
+    return (
+      <li key={pr.id} className={`rounded-xl ${active ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'hover:bg-slate-50'}`}>
+        <div className="flex items-center">
+          <button type="button" onClick={() => handleProjectSelect(pr.id)} disabled={isGenerating} className="min-w-0 flex-1 text-left px-3 py-2.5">
+            <span className={`block truncate text-sm font-semibold ${active ? 'text-emerald-800' : 'text-slate-800'}`}>{pr.project_name}</span>
+            <span className="block truncate text-xs text-slate-500">{pr.keyword} · {pr.brand}</span>
+          </button>
+          {active && (
+            <button type="button" onClick={handleDeleteProject} title="ลบแผนนี้" className="p-2 mr-1 text-slate-400 hover:text-red-600 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+          )}
+        </div>
+        {!filed && (
+          <button type="button" onClick={() => attachMap(pr.id)} className="px-3 pb-2 text-xs font-semibold text-emerald-700 underline underline-offset-2">
+            ย้ายเข้าโปรเจ็กต์นี้
+          </button>
+        )}
+      </li>
+    );
+  };
+
+  const mindMap = mindmapStep ? parseMindmap(mindmapStep.content) : null;
+
+  // ชื่อบทความอยู่ในผังแล้ว กล่องนี้จึงแสดงชื่อเฉพาะตอนอ่านผังไม่ได้
+  const googleBox = !isGenerating && (result || suggestions.length > 0) && (
+    <SendToCampaign
+      key={`${space?.campaignId}-${selectedProjectId}`}
+      titles={mindMap ? [] : titles}
+      suggestions={suggestions}
+      loadingSuggestions={loadingSuggestions}
+      suggestError={suggestError}
+      onReloadSuggestions={() => loadSuggestions(formData.keyword)}
+      queued={queued}
+      projectName={activeProject?.name}
+      onSend={sendToCampaign}
+    />
+  );
+
   const missing = [
-    !formData.projectName && 'ชื่อโปรเจกต์',
+    !formData.projectName && 'ชื่อแผน',
     !formData.keyword && 'คีย์เวิร์ดหลัก',
     !formData.brand && 'ชื่อแบรนด์',
     !formData.businessType && 'ประเภทธุรกิจ',
@@ -480,46 +624,57 @@ export default function TopicalMap() {
 
         <div>
           <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">Topical Map</h1>
-          <p className="text-slate-500 mt-1">วางแผนหัวข้อเนื้อหาทั้งเว็บไซต์ให้ครอบคลุมธุรกิจ เลือกโปรเจกต์ทางซ้ายหรือเริ่มโปรเจกต์ใหม่</p>
+          <p className="text-slate-500 mt-1">วางแผนหัวข้อเนื้อหาทั้งเว็บไซต์ให้ครอบคลุมธุรกิจ ใช้โปรเจ็กต์เดียวกับหน้าแคมเปญ</p>
         </div>
 
+        {space && (
+          <ProjectBar
+            projects={space.projects}
+            activeId={space.campaignId}
+            busy={isGenerating}
+            busyNote="กำลังสร้างแผนอยู่ สลับโปรเจ็กต์ได้เมื่อสร้างเสร็จ"
+            onSelect={id => selectCampaign(id)}
+            onCreate={async name => {
+              const project = await createProject(space.workspaceId, name);
+              await selectCampaign(project.id, await listProjects(space.workspaceId));
+            }}
+            onRename={async name => {
+              await renameProject(space.campaignId, name);
+              setSpace({ ...space, projects: await listProjects(space.workspaceId) });
+            }}
+          />
+        )}
+
         <div className="grid lg:grid-cols-[272px_minmax(0,1fr)] gap-6 items-start">
-          {/* รายการโปรเจกต์ */}
+          {/* รายการแผน */}
           <aside className="plate rounded-2xl p-3 lg:sticky lg:top-24">
             <Button onClick={() => handleProjectSelect('new')} variant={selectedProjectId === 'new' ? 'default' : 'outline'} className="w-full h-11 justify-start">
-              <Plus className="w-4 h-4" /> โปรเจกต์ใหม่
+              <Plus className="w-4 h-4" /> แผนใหม่
             </Button>
-            <p className="px-2 pt-4 pb-2 text-xs font-semibold text-slate-500">โปรเจกต์ของคุณ ({projects.length})</p>
+            <p className="px-2 pt-4 pb-2 text-xs font-semibold text-slate-500">{space ? 'แผนในโปรเจ็กต์นี้' : 'แผนของคุณ'} ({plansHere.length})</p>
             <ul className="space-y-1 max-h-[46vh] overflow-y-auto">
-              {projects.length === 0 && <li className="px-2 py-4 text-sm text-slate-500">ยังไม่มีโปรเจกต์ที่บันทึกไว้</li>}
-              {projects.map(pr => {
-                const active = pr.id === selectedProjectId;
-                return (
-                  <li key={pr.id} className={`group flex items-center rounded-xl ${active ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'hover:bg-slate-50'}`}>
-                    <button type="button" onClick={() => handleProjectSelect(pr.id)} className="min-w-0 flex-1 text-left px-3 py-2.5">
-                      <span className={`block truncate text-sm font-semibold ${active ? 'text-emerald-800' : 'text-slate-800'}`}>{pr.project_name}</span>
-                      <span className="block truncate text-xs text-slate-500">{pr.keyword} · {pr.brand}</span>
-                    </button>
-                    {active && (
-                      <button type="button" onClick={handleDeleteProject} title="ลบโปรเจกต์นี้" className="p-2 mr-1 text-slate-400 hover:text-red-600 rounded-lg"><Trash2 className="w-4 h-4" /></button>
-                    )}
-                  </li>
-                );
-              })}
+              {plansHere.length === 0 && <li className="px-2 py-4 text-sm text-slate-500">{space ? 'ยังไม่มีแผนในโปรเจ็กต์นี้' : 'ยังไม่มีแผนที่บันทึกไว้'}</li>}
+              {plansHere.map(pr => planRow(pr, true))}
             </ul>
+            {unfiled.length > 0 && (
+              <details className="mt-3 border-t border-slate-200 pt-3" open={plansHere.length === 0}>
+                <summary className="cursor-pointer px-2 text-xs font-semibold text-slate-500">ยังไม่ได้จัดเข้าโปรเจ็กต์ ({unfiled.length})</summary>
+                <ul className="mt-2 space-y-1 max-h-[30vh] overflow-y-auto">{unfiled.map(pr => planRow(pr, false))}</ul>
+              </details>
+            )}
           </aside>
 
           {/* ฟอร์ม */}
           <section className="plate rounded-3xl overflow-hidden min-w-0">
             <div className="p-6 sm:p-8 space-y-6">
               <div>
-                <h2 className="font-heading text-xl font-bold text-slate-900">{selectedProjectId === 'new' ? 'โปรเจกต์ใหม่' : 'แก้ไขโปรเจกต์'}</h2>
+                <h2 className="font-heading text-xl font-bold text-slate-900">{selectedProjectId === 'new' ? 'แผนใหม่' : 'แก้ไขแผน'}</h2>
                 <p className="text-sm text-slate-500 mt-1">กรอก 4 ช่องที่มีดอกจันก็เริ่มได้ ช่องอื่นช่วยให้ AI วางแผนแม่นขึ้น</p>
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label>ชื่อโปรเจกต์ <span className="text-red-500">*</span></Label>
+                  <Label>ชื่อแผน <span className="text-red-500">*</span></Label>
                   <Input name="projectName" placeholder="เช่น แผน SEO บริษัท ABC" value={formData.projectName} onChange={handleChange} disabled={isGenerating} />
                 </div>
                 <div className="space-y-1.5">
@@ -581,6 +736,8 @@ export default function TopicalMap() {
           </section>
         </div>
 
+        {!result && googleBox}
+
         {/* Section 2: Interactive Result UI */}
         <div id="result-section">
           {(!result && !isGenerating) ? (
@@ -598,6 +755,50 @@ export default function TopicalMap() {
           ) : (
             <div className="space-y-6">
               
+              {/* Box 2: Dedicated Mind Map */}
+              {(mindmapStep || isGenerating) && (
+                <Card className="border-slate-200 shadow-sm overflow-hidden" ref={mermaidRef}>
+                  <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
+                    <CardTitle className="text-lg flex items-center gap-2 text-slate-800">
+                      <Map className="w-5 h-5 text-emerald-600" />
+                      ผังหัวข้อ (Topical Map)
+                    </CardTitle>
+                    <CardDescription>
+                      แยกกลุ่มตามสิ่งที่คนค้นต้องการ กด + เพิ่มคำเข้าแคมเปญ หรือกดป้าย “ชื่อ” เพื่อดูชื่อบทความแนะนำ
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-0 bg-slate-50">
+                    {mindMap ? (
+                      <div className="p-4 sm:p-6">
+                        <TopicalMindMap map={mindMap} titles={titles} queued={queued} onAdd={space && !isGenerating ? sendToCampaign : undefined} />
+                      </div>
+                    ) : mindmapStep?.content ? (
+                      <div className="p-6 md:p-10 w-full overflow-x-auto flex justify-center">
+                        <div className="prose prose-slate max-w-none w-full">
+                          <ReactMarkdown 
+                            remarkPlugins={[remarkGfm]}
+                            components={MarkdownComponents as any}
+                          >
+                            {mindmapStep.content}
+                          </ReactMarkdown>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="h-[400px] flex flex-col items-center justify-center text-slate-500 p-8 text-center bg-[#F8FAFC]">
+                        <Loader2 className="w-12 h-12 animate-spin text-slate-300 mb-4" />
+                        <h3 className="text-lg font-medium text-slate-700">กำลังวาดแผนผัง Mind Map...</h3>
+                        <p className="text-sm mt-2 max-w-md">
+                          ระบบกำลังประมวลผลข้อมูลที่ได้มาประกอบเป็นแผนผังความคิด (Visual Mind Map) 
+                          โปรดรอจนกว่าการประมวลผลขั้นตอนสุดท้ายจะเสร็จสิ้น
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {googleBox}
+
               {/* Box 1: Text Steps (Accordion) */}
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -649,44 +850,6 @@ export default function TopicalMap() {
                   </Accordion>
                 </CardContent>
               </Card>
-
-              {/* Box 2: Dedicated Mind Map */}
-              {(mindmapStep || isGenerating) && (
-                <Card className="border-slate-700 shadow-sm overflow-hidden bg-slate-800" ref={mermaidRef}>
-                  <CardHeader className="bg-slate-800 border-b border-slate-700 pb-4 rounded-t-xl">
-                    <CardTitle className="text-lg flex items-center gap-2 text-white">
-                      <Map className="w-5 h-5 text-emerald-400" />
-                      Visual SEO Topical Map
-                    </CardTitle>
-                    <CardDescription className="text-slate-400">
-                      แผนผังโครงสร้างเนื้อหาฉบับสมบูรณ์ แยกตาม Intent Keyword
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-0 bg-slate-50">
-                    {mindmapStep?.content ? (
-                      <div className="p-6 md:p-10 w-full overflow-x-auto flex justify-center">
-                        <div className="prose prose-slate max-w-none w-full">
-                          <ReactMarkdown 
-                            remarkPlugins={[remarkGfm]}
-                            components={MarkdownComponents as any}
-                          >
-                            {mindmapStep.content}
-                          </ReactMarkdown>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="h-[400px] flex flex-col items-center justify-center text-slate-500 p-8 text-center bg-[#F8FAFC]">
-                        <Loader2 className="w-12 h-12 animate-spin text-slate-300 mb-4" />
-                        <h3 className="text-lg font-medium text-slate-700">กำลังวาดแผนผัง Mind Map...</h3>
-                        <p className="text-sm mt-2 max-w-md">
-                          ระบบกำลังประมวลผลข้อมูลที่ได้มาประกอบเป็นแผนผังความคิด (Visual Mind Map) 
-                          โปรดรอจนกว่าการประมวลผลขั้นตอนสุดท้ายจะเสร็จสิ้น
-                        </p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
             </div>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { apiFetch } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { Sparkles, Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -26,7 +27,7 @@ export default function AuthPage() {
         navigate('/dashboard');
         if (created) return;
         created = true;
-        fetch('/api/ensure-user', {
+        apiFetch('/api/ensure-user', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: session.user.id, email: session.user.email }),

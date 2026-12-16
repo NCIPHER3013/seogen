@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutDashboard, Plus, FileText, User, Sparkles, LogOut, Menu, X, Users, Loader2, Map } from 'lucide-react';
+import { LayoutDashboard, Plus, FileText, User, Sparkles, LogOut, Menu, X, Users, Loader2, Map, Globe } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -112,7 +112,8 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
     { to: "/dashboard", icon: LayoutDashboard, label: "ภาพรวม" },
     { to: "/campaign/new", icon: Plus, label: "สร้างแคมเปญ" },
     { to: "/articles", icon: FileText, label: "บทความ" },
-    { to: "/topical-map", icon: Map, label: "Topical Map" }
+    { to: "/topical-map", icon: Map, label: "Topical Map" },
+    { to: "/sites", icon: Globe, label: "เว็บไซต์" }
   ];
 
   if (isAdmin) {
@@ -147,18 +148,18 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
                   key={link.to}
                   to={link.to}
                   aria-current={active ? 'page' : undefined}
-                  className={`px-4 text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
+                  className={`px-2 lg:px-4 whitespace-nowrap text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
                     active ? 'border-[#0B8A62] text-[#0B6B4C]' : 'border-transparent text-slate-500 hover:text-[#10231B]'
                   }`}
                 >
-                  <link.icon className="size-4" /> {link.label}
+                  <link.icon className="size-4 hidden lg:block" /> {link.label}
                 </Link>
               );
             })}
           </nav>
 
           <div className="hidden md:flex items-center gap-3 shrink-0">
-            <div className="text-right leading-tight max-w-[10rem]">
+            <div className="hidden lg:block text-right leading-tight max-w-[10rem]">
               <p className="text-sm font-semibold truncate text-[#10231B]">{displayName}</p>
               <p className="text-xs text-slate-500">บัญชีผู้ใช้</p>
             </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiFetch } from '@/lib/api';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft, Save, Share2, Eye, Download, Search,
@@ -27,6 +28,7 @@ import TurndownService from 'turndown';
 import { supabase } from '@/lib/supabase';
 import { fetchArticleById, saveArticle } from '@/lib/articles';
 import { exportArticleToWord } from '@/lib/exportWord';
+import PublishDialog from '@/components/PublishDialog';
 import { useAdmin } from '@/hooks/useAdmin';
 
 function usePersistentState<T>(key: string, initialValue: T): [T, (value: T | ((prev: T) => T)) => void] {
@@ -137,7 +139,7 @@ const compressBase64Image = (dataUri: string, maxWidth = 900, quality = 0.70): P
 
 // สร้างรูปด้วย Seedream ผ่าน endpoint ของระบบ (/api/gemini/generate + __GLOBAL_IMAGE__) แล้วคืนเป็น data URI
 const generateImageDataUri = async (prompt: string, aspectRatio: string = '16:9'): Promise<string> => {
-  const response = await fetch('/api/gemini/generate', {
+  const response = await apiFetch('/api/gemini/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': '__USE_GLOBAL__' },
     body: JSON.stringify({ model: '__GLOBAL_IMAGE__', contents: prompt, config: { aspectRatio } })
@@ -825,6 +827,7 @@ export default function ArticleEditor() {
   const [isCopying, setIsCopying] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const titleTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverInfo, setDragOverInfo] = useState<{ index: number, position: 'top' | 'bottom' } | null>(null);
@@ -1230,13 +1233,22 @@ export default function ArticleEditor() {
       if (currentArticle.cover_image) {
         contentToSave = `![Cover Image](${currentArticle.cover_image})\n\n` + contentToSave;
       }
-      await saveArticle(currentArticle.title, contentToSave, 'Completed', currentArticle.id);
+      const saved = await saveArticle(currentArticle.title, contentToSave, 'Completed', currentArticle.id);
+      if (!saved) throw new Error('save returned nothing');
       setShowSaveToast(true);
       setTimeout(() => setShowSaveToast(false), 3000);
     } catch (e) {
       console.error('Failed to save to Supabase:', e);
       alert('บันทึกในเครื่องสำเร็จ แต่ไม่สามารถบันทึกลงฐานข้อมูลได้');
     }
+  };
+
+  // เผยแพร่ใช้เนื้อหาจาก DB จึงต้องบันทึกการแก้ล่าสุดให้สำเร็จก่อน
+  const saveBeforePublish = async () => {
+    const current = latestArticleRef.current || article;
+    const cover = current.cover_image ? `![Cover Image](${current.cover_image})\n\n` : '';
+    const saved = await saveArticle(current.title, cover + (current.content || ''), 'Completed', current.id);
+    if (!saved) throw new Error('บันทึกบทความไม่สำเร็จ จึงยังไม่ได้เผยแพร่');
   };
 
   const handleExportWord = async () => {
@@ -1322,6 +1334,10 @@ ${article.content || ''}`;
             <Button onClick={handleSave} className="h-12 px-8 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl  font-bold transition-all flex items-center gap-2 border border-emerald-400 hover:scale-105">
               <Save className="w-4 h-4" /> <span className="hidden sm:inline">บันทึก</span>
             </Button>
+            <Button onClick={() => setPublishOpen(true)} variant="outline" className="h-12 px-6 rounded-2xl font-bold flex items-center gap-2 border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50">
+              <Send className="w-4 h-4" /> <span className="hidden sm:inline">เผยแพร่</span>
+            </Button>
+            <PublishDialog articleId={publishOpen ? article.id : null} onClose={() => setPublishOpen(false)} beforePublish={saveBeforePublish} />
             <Button variant="ghost" className="w-12 h-12 bg-white/5 hover:bg-white/10 rounded-2xl p-0 flex items-center justify-center text-slate-400 hover:text-white shadow-sm border border-white/5 transition-all">
               <Settings className="w-5 h-5" />
             </Button>

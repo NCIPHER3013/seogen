@@ -1,5 +1,6 @@
 // Replace all of App default export with CampaignSetup default export + wrap Link to dashboard logic
 import React, { useState, useEffect } from 'react';
+import { apiFetch } from '@/lib/api';
 import { 
   Settings2, FileText, Image as ImageIcon, Link as LinkIcon, 
   ChevronRight, LayoutDashboard, Feather, Sparkles, Plus, X, User,
@@ -24,8 +25,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import AppLayout from '@/components/AppLayout';
+import PublicationList from '@/components/PublicationList';
 import { generateArticle } from '@/services/ai';
-import { saveArticle, fetchUserArticles } from '@/lib/articles';
+import { saveArticle, fetchUserArticles, fetchArticleById } from '@/lib/articles';
+import { pushCampaign, type CampaignContext } from '@/lib/campaignSync';
 import { saveGenSnapshot, getGenSnapshot } from '@/lib/genSnapshots';
 import { exportArticleToWord } from '@/lib/exportWord';
 
@@ -333,9 +336,19 @@ const DynamicInputList = ({ items, setItems, placeholder, buttonText, maxItems =
   );
 };
 
-export default function CampaignSetup() {
+interface CampaignSetupProps {
+  /** มีค่าเมื่อเชื่อมฐานข้อมูลได้ — ไม่มี = เก็บในเครื่องอย่างเดียว */
+  context?: CampaignContext;
+  projectBar?: (busy: boolean, syncFailed: boolean) => React.ReactNode;
+}
+
+export default function CampaignSetup({ context, projectBar }: CampaignSetupProps = {}) {
   const navigate = useNavigate();
   const [user, setUser] = useState<any>(null);
+  // ส่วนท้าย key ใน localStorage ของโปรเจ็กต์ที่เปิดอยู่
+  const scope: string | undefined = user?.id ? (context?.scope ?? user.id) : undefined;
+  const articleMeta = (configSnapshot?: Record<string, any>) =>
+    context ? { workspaceId: context.workspaceId, campaignId: context.campaignId, configSnapshot } : undefined;
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user }, error }) => {
@@ -631,7 +644,7 @@ export default function CampaignSetup() {
   // Load inputs when user is loaded
   useEffect(() => {
     if (user?.id) {
-      const saved = localStorage.getItem(`campaign_inputs_${user.id}`);
+      const saved = localStorage.getItem(`campaign_inputs_${scope}`);
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
@@ -655,7 +668,7 @@ export default function CampaignSetup() {
   useEffect(() => {
     if (user?.id) {
       try {
-        localStorage.setItem(`campaign_inputs_${user.id}`, JSON.stringify(inputs));
+        localStorage.setItem(`campaign_inputs_${scope}`, JSON.stringify(inputs));
       } catch(e) {}
     }
   }, [inputs, user]);
@@ -710,10 +723,12 @@ export default function CampaignSetup() {
   const usePersistentState = <T,>(key: string, initialValue: T): [T, React.Dispatch<React.SetStateAction<T>>] => {
     const [state, setState] = useState<T>(initialValue);
     const isFirstRender = React.useRef(true);
+    // บทความที่สร้างแล้วเป็นของบัญชี (หน้า บทความ/ภาพรวม อ่าน key นี้) ที่เหลือแยกตามโปรเจ็กต์
+    const keyScope = key === 'generatedArticles' ? user?.id : scope;
 
     useEffect(() => {
       if (user?.id) {
-        let saved = localStorage.getItem(`campaign_config_${user.id}_${key}`);
+        let saved = localStorage.getItem(`campaign_config_${keyScope}_${key}`);
         
         if (saved !== null) {
           try {
@@ -753,7 +768,7 @@ export default function CampaignSetup() {
       }
       if (user?.id) {
         try {
-          localStorage.setItem(`campaign_config_${user.id}_${key}`, JSON.stringify(state));
+          localStorage.setItem(`campaign_config_${keyScope}_${key}`, JSON.stringify(state));
         } catch (error) {
           console.warn('Failed to save to localStorage:', error);
         }
@@ -862,7 +877,7 @@ export default function CampaignSetup() {
         requestModel = 'gemini-1.5-flash';
       }
     }
-      const response = await fetch('/api/gemini/generate', {
+      const response = await apiFetch('/api/gemini/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': customApiKey.trim() },
         body: JSON.stringify({
@@ -1101,7 +1116,7 @@ export default function CampaignSetup() {
 
         try {
           console.log(`[Worker] Saving article, content length: ${newArticle.content?.length || 0}`);
-          const savedDbArticle = await saveArticle(newArticle.title, newArticle.content, 'Completed', undefined, newArticle.keyword, newArticle.language);
+          const savedDbArticle = await saveArticle(newArticle.title, newArticle.content, 'Completed', undefined, newArticle.keyword, newArticle.language, articleMeta(activeConfig));
           if (savedDbArticle) {
             console.log(`[Worker] Saved to DB, returned content length: ${savedDbArticle.content?.length || 0}`);
             newArticle.id = savedDbArticle.id;
@@ -1170,7 +1185,14 @@ export default function CampaignSetup() {
 
   const regenerateArticle = async (article: { id: string; title: string; keyword: string; language: string }) => {
     if (regeneratingIds.includes(article.id)) return;
-    const snap = getGenSnapshot(article.id);
+    let snap: { keyword: string; title: string; config: Record<string, any> } | null = getGenSnapshot(article.id);
+    // สร้างจากเครื่องอื่น: ใช้ค่าตั้งค่าที่เก็บไว้กับบทความใน DB
+    if (!snap && context && !article.id.startsWith('temp_')) {
+      const stored = await fetchArticleById(article.id);
+      if (stored?.config_snapshot) {
+        snap = { keyword: stored.keyword || article.keyword, title: stored.title, config: stored.config_snapshot };
+      }
+    }
     const keyword = snap?.keyword || article.keyword || article.title;
     const title = snap?.title || article.title;
 
@@ -1192,7 +1214,7 @@ export default function CampaignSetup() {
       let savedId = article.id;
       let dbSaved = false;
       try {
-        const saved = await saveArticle(title, content, 'Completed', article.id.startsWith('temp_') ? undefined : article.id, keyword, article.language);
+        const saved = await saveArticle(title, content, 'Completed', article.id.startsWith('temp_') ? undefined : article.id, keyword, article.language, articleMeta(config));
         if (saved) { savedId = saved.id; dbSaved = true; }
       } catch (e) { console.error('[Regenerate] save failed', e); }
 
@@ -1229,7 +1251,7 @@ export default function CampaignSetup() {
     const tab = window.open('', '_blank');
     try {
       let articleId = generatedArticle.id;
-      const saved = await saveArticle(generatedArticle.title, generatedArticle.content, 'Completed', articleId?.startsWith('temp_') ? undefined : articleId, generatedArticle.keyword, generatedArticle.language);
+      const saved = await saveArticle(generatedArticle.title, generatedArticle.content, 'Completed', articleId?.startsWith('temp_') ? undefined : articleId, generatedArticle.keyword, generatedArticle.language, articleMeta());
       if (saved) {
         articleId = saved.id;
         setGeneratedArticles(prev => prev.map(a => a.id === generatedArticle.id ? { ...a, id: saved.id } : a));
@@ -1283,6 +1305,24 @@ export default function CampaignSetup() {
     }
   };
 
+  // ===== ซิงก์การตั้งค่า + คีย์เวิร์ดขึ้นฐานข้อมูล =====
+  const [syncFailed, setSyncFailed] = useState(false);
+  useEffect(() => {
+    if (!context) return;
+    const timer = setTimeout(() => {
+      pushCampaign(context)
+        .then(() => setSyncFailed(false))
+        .catch(e => { console.error('[Sync] failed', e); setSyncFailed(true); });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [
+    context, inputs, generatingQueue, secondaryKeywords, audience, tone, copywritingFramework, pov, language,
+    lengthWords, coverToggle, imageStyle, aspectRatio, inlineCount, placement, internalLinks, sitemaps,
+    textApiModel, textApiBaseUrl, textApiPrompt, imageApiPrompt, customReplacements,
+  ]);
+  // ออกจากหน้า/สลับโปรเจ็กต์ก่อนครบเวลาหน่วง ให้ส่งทันที
+  useEffect(() => () => { if (context) pushCampaign(context).catch(() => {}); }, [context?.campaignId]);
+
   // Edit Row State
   const [editingItem, setEditingItem] = useState<ArticleItem | null>(null);
   const [activeModalTab, setActiveModalTab] = useState('details');
@@ -1311,6 +1351,8 @@ export default function CampaignSetup() {
         <main className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 lg:p-10 relative z-10 h-full hide-scrollbar">
           <div className="max-w-[1400px] mx-auto w-full space-y-6">
             
+            {projectBar?.(generatingQueue.length > 0 || regeneratingIds.length > 0, syncFailed)}
+
             {/* หัวหน้า: ชื่อ + ปุ่มหลักอยู่บรรทัดเดียว */}
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0">
@@ -1427,7 +1469,7 @@ export default function CampaignSetup() {
                     ประวัติสร้าง <Badge className="ml-2 bg-emerald-100/50 text-emerald-700 font-bold px-1.5 py-0 rounded-md border-0">{generatedArticles.length + generatingQueue.length}</Badge>
                   </TabsTrigger>
                   <TabsTrigger value="publications" className="rounded-none bg-transparent shadow-none border-0 border-b-2 border-transparent -mb-px py-3 px-4 font-semibold text-slate-500 hover:text-slate-900 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=active]:bg-transparent data-[state=active]:shadow-none">
-                    เผยแพร่ <Badge className="ml-2 bg-slate-100 text-slate-600 font-bold px-1.5 py-0 rounded-md border-0">0</Badge>
+                    เผยแพร่
                   </TabsTrigger>
                   <TabsTrigger value="configuration" className="rounded-none bg-transparent shadow-none border-0 border-b-2 border-transparent -mb-px py-3 px-4 font-semibold text-slate-500 hover:text-slate-900 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=active]:bg-transparent data-[state=active]:shadow-none">
                     การตั้งค่า
@@ -1821,9 +1863,7 @@ export default function CampaignSetup() {
                 </div>
               </TabsContent>
               <TabsContent value="publications" className="bg-white text-sm rounded-3xl border-0 shadow-sm outline-none pt-2">
-                <div className="p-16 text-center text-slate-500 font-medium">
-                    ไม่มีบทความที่เผยแพร่
-                </div>
+                <PublicationList />
               </TabsContent>
 
             </Tabs>

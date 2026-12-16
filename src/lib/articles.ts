@@ -11,8 +11,15 @@ export interface Article {
   seo_score: number;
   keyword?: string;
   language?: string;
+  config_snapshot?: Record<string, any> | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ArticleMeta {
+  workspaceId: string;
+  campaignId: string;
+  configSnapshot?: Record<string, any>;
 }
 
 export async function fetchUserArticles(): Promise<Article[]> {
@@ -50,7 +57,7 @@ export async function fetchArticleById(id: string): Promise<Article | null> {
   return data;
 }
 
-export async function saveArticle(title: string, content: string, status: ArticleStatus = 'Completed', existingId?: string, keyword?: string, language?: string): Promise<Article | null> {
+export async function saveArticle(title: string, content: string, status: ArticleStatus = 'Completed', existingId?: string, keyword?: string, language?: string, meta?: ArticleMeta): Promise<Article | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     console.warn('User not logged in, cannot save article to Supabase');
@@ -67,6 +74,15 @@ export async function saveArticle(title: string, content: string, status: Articl
   
   if (keyword) payload.keyword = keyword;
   if (language) payload.language = language;
+  // ส่ง meta เฉพาะเมื่อโหลด workspace จาก DB สำเร็จ (แปลว่ามีคอลัมน์เหล่านี้แล้ว)
+  if (meta) {
+    payload.workspace_id = meta.workspaceId;
+    payload.campaign_id = meta.campaignId;
+    if (meta.configSnapshot) {
+      const { customApiKey, customOpenAiApiKey, ...safeConfig } = meta.configSnapshot;
+      payload.config_snapshot = safeConfig;
+    }
+  }
 
   if (existingId) {
     const { data, error } = await supabase

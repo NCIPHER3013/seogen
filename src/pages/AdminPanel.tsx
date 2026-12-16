@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiFetch } from '@/lib/api';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -84,7 +85,7 @@ export default function AdminPanel() {
 
   const loadAiSettings = async () => {
     try {
-      const res = await fetch('/api/admin/settings');
+      const res = await apiFetch('/api/admin/settings');
       if (res.ok) {
         const data = await res.json();
         // map field จาก server (text_api_key ที่เป็น masked) ไปยัง state ใหม่
@@ -104,7 +105,7 @@ export default function AdminPanel() {
     setSavingAi(true);
     setAiSavedMsg('');
     try {
-      const res = await fetch('/api/admin/settings', {
+      const res = await apiFetch('/api/admin/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -134,9 +135,9 @@ export default function AdminPanel() {
     setLoadingUsers(true);
     try {
       const [usersRes, statsRes, chartRes] = await Promise.all([
-        fetch('/api/admin/users').then(r => r.json()),
-        fetch('/api/admin/stats').then(r => r.json()),
-        fetch('/api/admin/chart-data').then(r => r.json()),
+        apiFetch('/api/admin/users').then(r => r.json()),
+        apiFetch('/api/admin/stats').then(r => r.json()),
+        apiFetch('/api/admin/chart-data').then(r => r.json()),
       ]);
 
       setUsers(Array.isArray(usersRes) ? usersRes : []);
@@ -155,7 +156,7 @@ export default function AdminPanel() {
 
     try {
       // ดึงสถานะ API จาก global settings ใน DB (admin ตั้งค่าไว้)
-      const settingsRes = await fetch('/api/admin/settings');
+      const settingsRes = await apiFetch('/api/admin/settings');
       if (settingsRes.ok) {
         const s = await settingsRes.json();
         if (s.text_api_key_set) {
@@ -187,7 +188,7 @@ export default function AdminPanel() {
   const handleSaveUser = async () => {
     if (!editingUser) return;
     
-    await fetch('/api/admin/users/update', {
+    await apiFetch('/api/admin/users/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -199,7 +200,7 @@ export default function AdminPanel() {
     });
     
     if (editCredits.role !== (editingUser.role || 'user')) {
-      await fetch('/api/admin/users/role', {
+      await apiFetch('/api/admin/users/role', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

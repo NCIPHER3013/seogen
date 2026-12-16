@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   FileText, LayoutDashboard, Sparkles, Plus, User, LogOut,
   Search, Edit3, Trash2, Loader2, FileCheck, FileClock,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, Send
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { useAdmin } from '@/hooks/useAdmin';
 import { fetchUserArticles, Article, deleteArticle } from '@/lib/articles';
 import AppLayout from '@/components/AppLayout';
+import PublishDialog from '@/components/PublishDialog';
 
 export default function Articles() {
   const [user, setUser] = useState<any>(null);
@@ -22,6 +23,7 @@ export default function Articles() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [publishId, setPublishId] = useState<string | null>(null);
   const ITEMS_PER_PAGE = 20;
 
   useEffect(() => {
@@ -195,6 +197,9 @@ export default function Articles() {
                                 <Button variant="ghost" size="icon" onClick={() => navigate(`/article/${article.id}`)} className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 h-8 w-8">
                                   <Edit3 className="w-4 h-4" />
                                 </Button>
+                                <Button variant="ghost" size="icon" onClick={() => setPublishId(article.id)} title="เผยแพร่ไป WordPress" aria-label="เผยแพร่ไป WordPress" className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 h-8 w-8">
+                                  <Send className="w-4 h-4" />
+                                </Button>
                                 <Button variant="ghost" size="icon" onClick={() => handleDelete(article.id)} className="text-slate-500 hover:text-red-600 hover:bg-red-50 h-8 w-8">
                                   <Trash2 className="w-4 h-4" />
                                 </Button>
@@ -242,6 +247,7 @@ export default function Articles() {
           </div>
         </main>
       </div>
+      <PublishDialog articleId={publishId} onClose={() => setPublishId(null)} />
     </AppLayout>
   );
 }

@@ -1,4 +1,5 @@
 import localforage from 'localforage';
+import { apiFetch } from '@/lib/api';
 import { uploadDataUriToStorage } from '../lib/storage';
 import { cleanArticleMarkdown } from '../lib/markdownCleanup';
 
@@ -152,7 +153,7 @@ Corrected text:`;
     const abortController = new AbortController();
     const timeout = setTimeout(() => abortController.abort(), 180000); // 3 นาที
 
-    const response = await fetch('/api/gemini/generate', {
+    const response = await apiFetch('/api/gemini/generate', {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -217,7 +218,7 @@ async function resolvePromptUrls(promptText: string): Promise<string> {
   const fetchResults = await Promise.all(
     uniqueUrls.map(async (url) => {
       try {
-        const response = await fetch('/api/fetch-url', {
+        const response = await apiFetch('/api/fetch-url', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url })
@@ -301,7 +302,7 @@ async function generateSingleImage(
       const imgAbort = new AbortController();
       // ต้องมากกว่า timeout ฝั่ง server (180 วินาที) ไม่งั้นจะ abort ก่อนแล้ว retry ซ้ำโดยเสียเงินเปล่า
       const imgTimeout = setTimeout(() => imgAbort.abort(), 200000);
-      const imageRes = await fetch('/api/gemini/generate', {
+      const imageRes = await apiFetch('/api/gemini/generate', {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -564,7 +565,7 @@ ${original}`;
 
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 90000);
-    const res = await fetch('/api/gemini/generate', {
+    const res = await apiFetch('/api/gemini/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': '__USE_GLOBAL__' },
       body: JSON.stringify({ model: '__GLOBAL_TEXT__', contents: rewritePrompt, config: {} }),
@@ -769,7 +770,7 @@ Output the article in Markdown format. Use proper heading tags (H1, H2, H3), bul
       try {
         const textAbort = new AbortController();
         const textTimeout = setTimeout(() => textAbort.abort(), 600000); // 10 นาที (เพิ่มจาก 5 นาที)
-        const streamResponse = await fetch('/api/gemini/stream-text', {
+        const streamResponse = await apiFetch('/api/gemini/stream-text', {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -848,7 +849,7 @@ Output the article in Markdown format. Use proper heading tags (H1, H2, H3), bul
         }
         const fallbackAbort = new AbortController();
         const fallbackTimeout = setTimeout(() => fallbackAbort.abort(), 300000); // 5 นาที
-        const response = await fetch('/api/gemini/generate', {
+        const response = await apiFetch('/api/gemini/generate', {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
