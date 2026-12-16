@@ -1,7 +1,7 @@
 // /api/sites และ /api/wp — ใช้ secret key (ข้าม RLS) จึงต้องตรวจสิทธิ์ workspace เองทุกเส้น
 import type { Express } from 'express';
 import {
-  checkConnection, decryptSecret, encryptSecret, listCategories, normalizeSiteUrl, publishPost, WpError,
+  checkConnection, decryptSecret, discoverAuthorization, encryptSecret, listCategories, normalizeSiteUrl, publishPost, WpError,
   type Connection, type Fetch, type Publication,
 } from './wordpress';
 
@@ -17,7 +17,7 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
     } catch (e: any) {
       if (e instanceof WpError) {
         // 401 ของ WordPress ไม่ใช่เซสชันของผู้ใช้เราหมดอายุ
-        return res.status(e.status === 401 ? 422 : e.status).json({ error: e.message });
+        return res.status(e.status === 401 ? 422 : e.status).json({ error: e.message, code: e.code });
       }
       console.error('[WordPress]', e?.message);
       const missing = /relation .* does not exist|could not find the table/i.test(e?.message || '');
@@ -79,6 +79,14 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
       throw new Error(saved.error.message);
     }
     res.json({ id: siteId, wpUser: user.name });
+  }));
+
+  // ขั้นแรกของการเชื่อมแบบกดครั้งเดียว: หาหน้าอนุมัติของเว็บ
+  app.post('/api/sites/authorize', handle(async (req, res) => {
+    const workspaceId = String(req.body?.workspaceId || '');
+    if (!UUID.test(workspaceId)) throw new WpError('ไม่พบพื้นที่ทำงาน', 404);
+    await requireRole(req.user.id, workspaceId, MANAGE);
+    res.json(await discoverAuthorization(normalizeSiteUrl(req.body?.url), fetcher));
   }));
 
   app.post('/api/sites/:id/password', handle(async (req, res) => {

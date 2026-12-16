@@ -42,10 +42,10 @@ export async function listSites(workspaceId: string): Promise<Site[]> {
   return data || [];
 }
 
-export async function listPublications(workspaceId: string, articleId?: string): Promise<Publication[]> {
+export async function listPublications(workspaceId: string, articleIds?: string[]): Promise<Publication[]> {
   let query = supabase.from('article_publications').select('*, articles(title)')
-    .eq('workspace_id', workspaceId).order('updated_at', { ascending: false }).limit(100);
-  if (articleId) query = query.eq('article_id', articleId);
+    .eq('workspace_id', workspaceId).order('updated_at', { ascending: false }).limit(articleIds ? 500 : 100);
+  if (articleIds) query = query.in('article_id', articleIds);
   const { data, error } = await query;
   if (error) throw new Error('โหลดประวัติการเผยแพร่ไม่สำเร็จ');
   return data || [];
@@ -58,12 +58,61 @@ async function call<T>(path: string, method: string, body?: unknown): Promise<T>
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error || `คำขอไม่สำเร็จ (${response.status})`);
+  if (!response.ok) throw Object.assign(new Error(data?.error || `คำขอไม่สำเร็จ (${response.status})`), { code: data?.code as string | undefined });
   return data as T;
 }
 
 export const addSite = (input: { workspaceId: string; name: string; url: string; username: string; appPassword: string }) =>
   call<{ id: string; wpUser: string }>('/api/sites', 'POST', input);
+export const findAuthorization = (input: { workspaceId: string; url: string }) =>
+  call<{ siteUrl: string; authorizeUrl: string; via: 'core' | 'plugin' }>('/api/sites/authorize', 'POST', input);
+
+// ---------- เชื่อมแบบกดครั้งเดียว: พาไปหน้าอนุมัติของ WordPress แล้วรับผลกลับมาที่ /sites ----------
+
+const APP_ID = '6f0c2a4e-9b1d-4c7e-a3f5-2d8e1b7c4a90'; // รหัสประจำแอปเรา ให้ WordPress แสดงว่ามาจากที่เดียวกัน
+const PENDING = 'wp-connect';
+interface Pending { state: string; workspaceId: string; siteUrl: string; name: string }
+
+export async function startConnect(input: { workspaceId: string; url: string; name: string }) {
+  const { siteUrl, authorizeUrl, via } = await findAuthorization(input);
+  // WordPress ยอมเด้งกลับที่อยู่ http เฉพาะ 127.0.0.1 / [::1] (ตั้งแต่ WP 7.0) ไม่รวมชื่อ localhost
+  // ส่วนปลั๊กอินของเรารับ localhost ด้วย
+  const { protocol, hostname, port } = window.location;
+  if (via === 'core' && protocol !== 'https:' && !['127.0.0.1', '[::1]'].includes(hostname)) {
+    throw new Error(`ทดสอบในเครื่อง ให้เปิดระบบที่ http://127.0.0.1${port ? `:${port}` : ''}/sites (ต้องล็อกอินใหม่) แล้วกดอีกครั้ง`);
+  }
+  const pending: Pending = { state: crypto.randomUUID(), workspaceId: input.workspaceId, siteUrl, name: input.name };
+  sessionStorage.setItem(PENDING, JSON.stringify(pending));
+
+  const back = `${window.location.origin}/sites?state=${pending.state}`;
+  const target = new URL(authorizeUrl);
+  target.searchParams.set('app_name', 'CipherTheSeo');
+  target.searchParams.set('app_id', APP_ID);
+  target.searchParams.set('success_url', back);
+  target.searchParams.set('reject_url', back);
+  window.location.assign(target.href);
+}
+
+/**
+ * อ่านผลที่ WordPress ส่งกลับ แล้วลบรหัสออกจากแถบที่อยู่ทันที
+ * คืน null ถ้าไม่ได้มาจากการเชื่อมต่อ · เรียกซ้ำจะได้ null
+ */
+export function takeConnectResult() {
+  const params = new URLSearchParams(window.location.search);
+  const state = params.get('state');
+  if (!state) return null;
+  window.history.replaceState(window.history.state, '', window.location.pathname);
+  const pending: Pending | null = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
+  sessionStorage.removeItem(PENDING);
+  // state ไม่ตรง = ไม่ใช่การเชื่อมที่เราเริ่มเอง ห้ามบันทึก (กันคนส่งลิงก์ยัดเว็บอื่นเข้าบัญชี)
+  if (!pending || pending.state !== state) return { error: 'ลิงก์เชื่อมต่อหมดอายุหรือไม่ถูกต้อง กรุณากดเชื่อมต่อใหม่' } as const;
+  const username = params.get('user_login');
+  const appPassword = params.get('password');
+  if (!username || !appPassword) return { error: 'ยังไม่ได้อนุมัติการเชื่อมต่อ' } as const;
+  // ใช้ URL ที่เราตรวจไว้เอง ไม่ใช้ site_url ที่ส่งกลับมา
+  return { workspaceId: pending.workspaceId, url: pending.siteUrl, name: pending.name, username, appPassword };
+}
+
 export const updateSitePassword = (siteId: string, input: { username: string; appPassword: string }) =>
   call<{ wpUser: string }>(`/api/sites/${siteId}/password`, 'POST', input);
 export const checkSite = (siteId: string) =>

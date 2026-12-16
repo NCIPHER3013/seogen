@@ -67,6 +67,9 @@ export function normalizeSiteUrl(input: string): string {
 
 function friendlyError(status: number, body: any): WpError {
   const code: string = body?.code || '';
+  if (code === 'ciphertheseo_bad_key') {
+    return new WpError('การเชื่อมต่อของปลั๊กอินถูกยกเลิกแล้ว กรุณากดเชื่อมต่อใหม่ในหน้าเว็บไซต์', 401, code);
+  }
   if (status === 401 || code === 'rest_not_logged_in' || code === 'incorrect_password' || code === 'invalid_username') {
     return new WpError('WordPress ไม่รับชื่อผู้ใช้หรือ Application Password (ถ้ามั่นใจว่าถูก โฮสต์อาจตัด header Authorization ทิ้ง)', 401, code);
   }
@@ -91,7 +94,10 @@ export async function wpRequest(
     `${conn.url}/?rest_route=${encodeURI(route)}${query ? `&${query}` : ''}`, // เว็บที่ปิด pretty permalink
   ];
   const headers: Record<string, string> = {
-    Authorization: `Basic ${Buffer.from(`${conn.username}:${conn.password}`).toString('base64')}`,
+    // รหัสจากปลั๊กอินของเรา (ctseo_) ส่งใน header ของตัวเอง นอกนั้นคือ Application Password
+    ...(conn.password.startsWith('ctseo_')
+      ? { 'X-CipherTheSeo-Key': conn.password }
+      : { Authorization: `Basic ${Buffer.from(`${conn.username}:${conn.password}`).toString('base64')}` }),
     Accept: 'application/json',
     'User-Agent': 'CipherTheSeo/1.0',
     ...options.headers,
@@ -130,6 +136,64 @@ const stripTags = (html: string) => String(html).replace(/<[^>]*>/g, '');
 const decodeEntities = (s: string) =>
   String(s).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+/**
+ * ถามเว็บ (ยังไม่ใช้รหัสใดๆ) ว่าเปิด Application Passwords ไหม และหน้าอนุมัติอยู่ที่ไหน
+ * ตาม redirect ได้ (เช่น เติม www) เพราะคำขอนี้ไม่มีรหัสติดไป แต่ทุกจุดต้องเป็น https สาธารณะ
+ */
+export async function discoverAuthorization(siteUrl: string, fetcher: Fetch = fetch) {
+  const safe = (url: string) => url.startsWith('https://') && !isPrivateOrUnsafeUrl(url);
+  let status = 0;
+  for (const start of [`${siteUrl}/wp-json/`, `${siteUrl}/?rest_route=/`]) {
+    let url = start;
+    let res: Response | null = null;
+    try {
+      for (let hop = 0; hop < 4; hop++) {
+        res = await fetcher(url, {
+          headers: { Accept: 'application/json', 'User-Agent': 'CipherTheSeo/1.0' },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(20000),
+        });
+        const next = res.status >= 300 && res.status < 400 && res.headers.get('location');
+        if (!next) break;
+        url = new URL(next, url).href;
+        if (!safe(url)) throw new WpError('เว็บส่งต่อไปยังที่อยู่ที่ไม่ปลอดภัย');
+      }
+    } catch (e) {
+      if (e instanceof WpError) throw e;
+      throw new WpError('เชื่อมต่อเว็บไม่ได้หรือเว็บตอบช้าเกินไป', 502, 'network');
+    }
+    status = res!.status;
+    const body: any = await res!.json().catch(() => null);
+    if (!res!.ok || !Array.isArray(body?.namespaces)) continue;
+
+    const base = url.replace(/\/?\?rest_route=.*$/, '').replace(/\/wp-json\/?$/, '').replace(/\/+$/, '');
+    // หน้าที่จะพาผู้ใช้ไปล็อกอินต้องเป็นโดเมนเดียวกับเว็บที่ใส่
+    const sameSite = (link: unknown): link is string =>
+      typeof link === 'string' && safe(link) && new URL(link).host === new URL(base).host;
+
+    // ติดตั้งปลั๊กอินของเราไว้ → ใช้ทางนี้ ไม่ต้องพึ่ง Application Passwords
+    if (body.namespaces.includes('ciphertheseo/v1')) {
+      const infoUrl = url.includes('rest_route') ? `${base}/?rest_route=/ciphertheseo/v1/info` : `${base}/wp-json/ciphertheseo/v1/info`;
+      const info: any = await fetcher(infoUrl, { redirect: 'manual', signal: AbortSignal.timeout(20000) })
+        .then(r => r.json()).catch(() => null);
+      if (!sameSite(info?.admin_url)) throw new WpError('ปลั๊กอิน CipherTheSeo ไม่ตอบกลับ หรืออยู่คนละโดเมนกับเว็บ', 502);
+      return { siteUrl: base, authorizeUrl: info.admin_url as string, via: 'plugin' as const };
+    }
+
+    const endpoint = body.authentication?.['application-passwords']?.endpoints?.authorization;
+    if (!endpoint) {
+      throw new WpError('เว็บนี้ปิด Application Passwords ไว้ (มักเกิดจากปลั๊กอินความปลอดภัยหรือโฮสต์) ต้องเปิดก่อนจึงเชื่อมต่อได้', 422, 'app_passwords_disabled');
+    }
+    if (!sameSite(endpoint)) {
+      throw new WpError('หน้าอนุมัติของเว็บอยู่คนละโดเมน กรุณาใส่ URL หลักของ WordPress', 422);
+    }
+    return { siteUrl: base, authorizeUrl: endpoint, via: 'core' as const };
+  }
+  throw new WpError(status === 403
+    ? 'ถูกบล็อกโดยเว็บปลายทาง (ปลั๊กอินความปลอดภัยหรือไฟร์วอลล์อาจปิด REST API)'
+    : 'ไม่พบ WordPress REST API ที่ URL นี้', status === 403 ? 403 : 404);
+}
 
 export async function checkConnection(conn: Connection, fetcher?: Fetch) {
   const me = await wpRequest(conn, '/wp/v2/users/me', { query: { context: 'edit' } }, fetcher);

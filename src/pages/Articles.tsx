@@ -23,7 +23,9 @@ export default function Articles() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [publishId, setPublishId] = useState<string | null>(null);
+  const [publishList, setPublishList] = useState<Article[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const MAX_BULK = 50; // ให้พอดีกับเพดานคำขอของ /api/wp
   const ITEMS_PER_PAGE = 20;
 
   useEffect(() => {
@@ -84,6 +86,7 @@ export default function Articles() {
       const success = await deleteArticle(id);
       if (success) {
         setArticles(articles.filter(a => a.id !== id));
+        select([id], false);
       }
     }
   };
@@ -103,6 +106,17 @@ export default function Articles() {
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
+
+  const select = (ids: string[], on: boolean) => setSelected(prev => {
+    const next = new Set(prev);
+    for (const id of ids) {
+      if (!on) next.delete(id);
+      else if (next.size < MAX_BULK) next.add(id);
+    }
+    return next;
+  });
+  const pickable = paginatedArticles.filter(a => a.status?.toLowerCase() !== 'generating').map(a => a.id);
+  const allPicked = pickable.length > 0 && pickable.every(id => selected.has(id));
 
   const getStatusBadge = (status: string) => {
     switch (status?.toLowerCase()) {
@@ -146,6 +160,19 @@ export default function Articles() {
                   />
                 </div>
               </div>
+              {selected.size > 0 && (
+                <div className="flex flex-wrap items-center gap-3 border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm" role="status">
+                  <span className="font-semibold text-emerald-900">เลือกแล้ว {selected.size} บทความ</span>
+                  {selected.size >= MAX_BULK && <span className="text-xs text-amber-700">เลือกได้สูงสุด {MAX_BULK} ต่อครั้ง</span>}
+                  <div className="ml-auto flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setSelected(new Set())}>ล้างการเลือก</Button>
+                    {/* บทความเก่าสุดก่อน เวลาตั้งเวลาเรียงกันจะได้ตามลำดับที่เขียน */}
+                    <Button size="sm" onClick={() => setPublishList(articles.filter(a => selected.has(a.id)).reverse())}>
+                      <Send className="w-4 h-4" /> เผยแพร่ที่เลือก
+                    </Button>
+                  </div>
+                </div>
+              )}
               <CardContent className="p-0">
                 {loading ? (
                   <div className="py-20 flex flex-col items-center justify-center text-slate-500">
@@ -166,7 +193,11 @@ export default function Articles() {
                     <Table>
                       <TableHeader className="bg-slate-50/80">
                         <TableRow className="hover:bg-transparent border-slate-100">
-                          <TableHead className="font-semibold text-slate-500 py-4 pl-6">ชื่อบทความ</TableHead>
+                          <TableHead className="w-10 py-4 pl-6">
+                            <input type="checkbox" className="size-4 accent-[#0B8A62]" checked={allPicked} disabled={pickable.length === 0}
+                              onChange={e => select(pickable, e.target.checked)} aria-label="เลือกทุกบทความในหน้านี้" />
+                          </TableHead>
+                          <TableHead className="font-semibold text-slate-500 py-4">ชื่อบทความ</TableHead>
                           <TableHead className="font-semibold text-slate-500 py-4 w-32">สถานะ</TableHead>
                           <TableHead className="font-semibold text-slate-500 py-4 w-40">สร้างเมื่อ</TableHead>
                           <TableHead className="font-semibold text-slate-500 py-4 w-24 text-right pr-6">จัดการ</TableHead>
@@ -176,6 +207,10 @@ export default function Articles() {
                         {paginatedArticles.map((article) => (
                           <TableRow key={article.id} className="hover:bg-slate-50/80 transition-colors border-slate-100 group">
                             <TableCell className="pl-6 py-4">
+                              <input type="checkbox" className="size-4 accent-[#0B8A62]" checked={selected.has(article.id)} disabled={!pickable.includes(article.id)}
+                                onChange={e => select([article.id], e.target.checked)} aria-label={`เลือก ${article.title || 'บทความไม่มีชื่อ'}`} />
+                            </TableCell>
+                            <TableCell className="py-4">
                               <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center border border-emerald-900/50 flex-shrink-0 group-hover:bg-emerald-100 transition-colors">
                                   <FileText className="w-5 h-5 text-emerald-600" />
@@ -197,7 +232,7 @@ export default function Articles() {
                                 <Button variant="ghost" size="icon" onClick={() => navigate(`/article/${article.id}`)} className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 h-8 w-8">
                                   <Edit3 className="w-4 h-4" />
                                 </Button>
-                                <Button variant="ghost" size="icon" onClick={() => setPublishId(article.id)} title="เผยแพร่ไป WordPress" aria-label="เผยแพร่ไป WordPress" className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 h-8 w-8">
+                                <Button variant="ghost" size="icon" onClick={() => setPublishList([article])} title="เผยแพร่ไป WordPress" aria-label="เผยแพร่ไป WordPress" className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 h-8 w-8">
                                   <Send className="w-4 h-4" />
                                 </Button>
                                 <Button variant="ghost" size="icon" onClick={() => handleDelete(article.id)} className="text-slate-500 hover:text-red-600 hover:bg-red-50 h-8 w-8">
@@ -247,7 +282,7 @@ export default function Articles() {
           </div>
         </main>
       </div>
-      <PublishDialog articleId={publishId} onClose={() => setPublishId(null)} />
+      <PublishDialog articles={publishList} onClose={sent => { setPublishList([]); select(sent, false); }} />
     </AppLayout>
   );
 }

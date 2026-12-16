@@ -1337,7 +1337,7 @@ ${article.content || ''}`;
             <Button onClick={() => setPublishOpen(true)} variant="outline" className="h-12 px-6 rounded-2xl font-bold flex items-center gap-2 border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50">
               <Send className="w-4 h-4" /> <span className="hidden sm:inline">เผยแพร่</span>
             </Button>
-            <PublishDialog articleId={publishOpen ? article.id : null} onClose={() => setPublishOpen(false)} beforePublish={saveBeforePublish} />
+            <PublishDialog articles={publishOpen ? [{ id: article.id, title: article.title }] : []} onClose={() => setPublishOpen(false)} beforePublish={saveBeforePublish} />
             <Button variant="ghost" className="w-12 h-12 bg-white/5 hover:bg-white/10 rounded-2xl p-0 flex items-center justify-center text-slate-400 hover:text-white shadow-sm border border-white/5 transition-all">
               <Settings className="w-5 h-5" />
             </Button>

@@ -1,10 +1,10 @@
 // หน้า "เว็บไซต์": เชื่อม WordPress ของลูกค้าด้วย Application Password
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Globe, KeyRound, Loader2, Plug, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Globe, KeyRound, Loader2, Plug, RefreshCw, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import AppLayout from '@/components/AppLayout';
-import { addSite, checkSite, deleteSite, getWorkspaceId, listSites, updateSitePassword, type Site } from '@/lib/wordpress';
+import { addSite, checkSite, deleteSite, getWorkspaceId, listSites, startConnect, takeConnectResult, updateSitePassword, type Site } from '@/lib/wordpress';
 
 const field = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-emerald-600';
 const label = 'mb-1.5 block text-sm font-semibold text-slate-800';
@@ -22,6 +22,7 @@ export default function Sites() {
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [needPlugin, setNeedPlugin] = useState(''); // URL เว็บที่ต้องใช้ปลั๊กอินของเรา
   const [notes, setNotes] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [busyId, setBusyId] = useState('');
   const [passwordFor, setPasswordFor] = useState('');
@@ -30,7 +31,7 @@ export default function Sites() {
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) setUser(user);
-      else navigate('/');
+      else navigate('/', { replace: true }); // replace: ไม่ให้ URL ที่อาจมีรหัสค้างในประวัติ
     });
   }, [navigate]);
 
@@ -49,6 +50,46 @@ export default function Sites() {
   useEffect(() => { if (user) load(); }, [user, load]);
 
   const note = (id: string, ok: boolean, text: string) => setNotes(n => ({ ...n, [id]: { ok, text } }));
+
+  // กลับมาจากหน้าอนุมัติของ WordPress
+  useEffect(() => {
+    if (!sites) return;
+    const result = takeConnectResult();
+    if (!result) return;
+    if ('error' in result) {
+      setFormError(result.error);
+      return;
+    }
+    setSaving(true);
+    (async () => {
+      const existing = sites.find(s => s.url === result.url && s.workspace_id === result.workspaceId);
+      // เว็บเดิม = ต่ออายุรหัส ไม่สร้างรายการซ้ำ
+      const saved = existing
+        ? { id: existing.id, ...(await updateSitePassword(existing.id, result)) }
+        : await addSite(result);
+      await load();
+      note(saved.id, true, `เชื่อมต่อแล้วในชื่อ ${saved.wpUser}`);
+    })()
+      .catch((e: any) => setFormError(e.message))
+      .finally(() => setSaving(false));
+  }, [sites, load]);
+
+  const connect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError('');
+    setNeedPlugin('');
+    try {
+      await startConnect({ workspaceId, url: form.url, name: form.name });
+      // สำเร็จ = เบราว์เซอร์กำลังออกจากหน้านี้ ปล่อยปุ่มหมุนค้างไว้
+    } catch (err: any) {
+      if (err.code === 'app_passwords_disabled') {
+        const typed = form.url.trim().replace(/\/+$/, '');
+        setNeedPlugin(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`);
+      } else setFormError(err.message);
+      setSaving(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,7 +159,7 @@ export default function Sites() {
       <div className="space-y-6">
         <header>
           <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">เว็บไซต์</h1>
-          <p className="mt-1 text-sm text-slate-500">เชื่อม WordPress แล้วส่งบทความขึ้นเว็บได้จากหน้าบทความ ไม่ต้องติดตั้งปลั๊กอิน</p>
+          <p className="mt-1 text-sm text-slate-500">เชื่อม WordPress แล้วส่งบทความขึ้นเว็บได้จากหน้าบทความ</p>
         </header>
 
         <div className="grid gap-5 lg:grid-cols-12">
@@ -173,24 +214,41 @@ export default function Sites() {
 
           <section className="h-fit rounded-2xl border border-slate-200 bg-white p-6 lg:col-span-5">
             <h2 className="mb-4 flex items-center gap-2 font-semibold text-slate-900"><Plug className="size-4 text-emerald-600" /> เชื่อมเว็บ WordPress</h2>
-            <form onSubmit={submit} className="space-y-4">
+            <form onSubmit={connect} className="space-y-4">
               {input('url', 'ที่อยู่เว็บ', { required: true, placeholder: 'https://example.com', inputMode: 'url' })}
               {input('name', 'ชื่อเรียก (ไม่บังคับ)', { placeholder: 'เช่น เว็บลูกค้า A', maxLength: 80 })}
-              {input('username', 'ชื่อผู้ใช้ WordPress', { required: true, autoComplete: 'off' })}
-              {input('appPassword', 'Application Password', { required: true, type: 'password', autoComplete: 'off', placeholder: 'xxxx xxxx xxxx xxxx xxxx xxxx' })}
               {formError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{formError}</p>}
+              {needPlugin && (
+                <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm text-slate-700" role="status">
+                  <p className="font-semibold text-slate-900">เว็บนี้ต้องติดตั้งปลั๊กอินของเราก่อน (ทำครั้งเดียว)</p>
+                  <ol className="space-y-3">
+                    <li>
+                      <p className="mb-1.5">1. ดาวน์โหลดปลั๊กอิน</p>
+                      <a href="/ciphertheseo-connector.zip" download className={quiet}><Download className="size-4" /> ดาวน์โหลดไฟล์ .zip</a>
+                    </li>
+                    <li>
+                      <p className="mb-1.5">2. อัปโหลดไฟล์ แล้วกด Install และ Activate</p>
+                      <a href={`${needPlugin}/wp-admin/plugin-install.php?tab=upload`} target="_blank" rel="noopener noreferrer" className={quiet}>
+                        <ExternalLink className="size-4" /> เปิดหน้าอัปโหลดปลั๊กอินของเว็บคุณ
+                      </a>
+                    </li>
+                    <li>3. กลับมาหน้านี้ แล้วกด "เชื่อมต่อ WordPress" อีกครั้ง</li>
+                  </ol>
+                </div>
+              )}
               <button type="submit" disabled={saving || !workspaceId} className={`${primary} w-full`}>
-                {saving ? <><Loader2 className="size-4 animate-spin" /> กำลังทดสอบ…</> : 'ทดสอบและบันทึก'}
+                {saving ? <><Loader2 className="size-4 animate-spin" /> กำลังเชื่อมต่อ…</> : 'เชื่อมต่อ WordPress'}
               </button>
+              <p className="text-xs text-slate-500">ระบบจะพาไปหน้าเว็บของคุณ ล็อกอินแล้วกดอนุมัติ ก็เชื่อมเสร็จ เราไม่เห็นรหัสผ่านที่คุณใช้ล็อกอิน</p>
             </form>
-            <details className="mt-5 text-sm text-slate-600">
-              <summary className="cursor-pointer font-semibold text-slate-800">หา Application Password จากไหน</summary>
-              <ol className="mt-2 list-decimal space-y-1 pl-5">
-                <li>เข้าหลังบ้าน WordPress แล้วไปที่ ผู้ใช้ &gt; โปรไฟล์</li>
-                <li>เลื่อนลงหัวข้อ Application Passwords ตั้งชื่อ เช่น CipherTheSeo แล้วกดเพิ่ม</li>
-                <li>คัดลอกรหัสที่แสดง (เห็นครั้งเดียว) มาใส่ช่องด้านบน</li>
-              </ol>
-              <p className="mt-2 text-xs text-slate-500">ไม่ใช่รหัสผ่านที่ใช้ล็อกอิน ยกเลิกได้ทุกเมื่อจากหน้าเดียวกัน และเราเก็บแบบเข้ารหัส</p>
+            <details className="mt-5 border-t border-slate-100 pt-4 text-sm text-slate-600">
+              <summary className="cursor-pointer font-semibold text-slate-800">ใส่รหัสเอง (ถ้ากดเชื่อมต่อไม่ได้)</summary>
+              <form onSubmit={submit} className="mt-3 space-y-4">
+                <p className="text-xs text-slate-500">ในหลังบ้าน WordPress ไปที่ ผู้ใช้ &gt; โปรไฟล์ หัวข้อ Application Passwords ตั้งชื่อแล้วกดเพิ่ม จากนั้นคัดลอกรหัสมาใส่ (ใช้ที่อยู่เว็บจากช่องด้านบน)</p>
+                {input('username', 'ชื่อผู้ใช้ WordPress', { required: true, autoComplete: 'off' })}
+                {input('appPassword', 'Application Password', { required: true, type: 'password', autoComplete: 'off', placeholder: 'xxxx xxxx xxxx xxxx xxxx xxxx' })}
+                <button type="submit" disabled={saving || !workspaceId || !form.url.trim()} className={`${quiet} w-full justify-center`}>ทดสอบและบันทึก</button>
+              </form>
             </details>
           </section>
         </div>
