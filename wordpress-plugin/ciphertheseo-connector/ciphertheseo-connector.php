@@ -2,7 +2,7 @@
 /**
  * Plugin Name: CipherTheSeo Connector
  * Description: เชื่อมเว็บนี้กับ CipherTheSeo เพื่อส่งบทความขึ้นเว็บ ไม่ต้องใช้ Application Passwords
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 5.5
  * Requires PHP: 7.4
  * License: GPLv2 or later
@@ -18,7 +18,7 @@ const CIPHERTHESEO_APP_HOST = 'cipherseo.fongnot.app';
 // ให้ทำได้เฉพาะงานเผยแพร่บทความ: ไม่มีสิทธิ์ลบ แก้ผู้ใช้ ปลั๊กอิน หรือการตั้งค่าเว็บ
 function ciphertheseo_route_allowed($method, $route) {
     $rules = array(
-        'GET'  => '#^/wp/v2/(posts(/\d+)?|media(/\d+)?|tags|categories|users/me)$#',
+        'GET'  => '#^/wp/v2/(posts(/\d+)?|media(/\d+)?|pages|tags|categories|users/me)$#',
         'POST' => '#^/wp/v2/(posts(/\d+)?|media(/\d+)?|tags)$#',
     );
     return isset($rules[$method]) && preg_match($rules[$method], $route) === 1;
@@ -44,7 +44,7 @@ add_action('rest_api_init', function () {
         'methods'             => 'GET',
         'permission_callback' => '__return_true',
         'callback'            => function () {
-            return array('admin_url' => admin_url('admin.php?page=ciphertheseo'), 'version' => '1.0.0');
+            return array('admin_url' => admin_url('admin.php?page=ciphertheseo'), 'version' => '1.0.1');
         },
     ));
 });

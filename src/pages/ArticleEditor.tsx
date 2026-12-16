@@ -29,6 +29,7 @@ import { supabase } from '@/lib/supabase';
 import { fetchArticleById, saveArticle } from '@/lib/articles';
 import { exportArticleToWord } from '@/lib/exportWord';
 import PublishDialog from '@/components/PublishDialog';
+import ArticleTools from '@/components/ArticleTools';
 import { useAdmin } from '@/hooks/useAdmin';
 
 function usePersistentState<T>(key: string, initialValue: T): [T, (value: T | ((prev: T) => T)) => void] {
@@ -828,6 +829,7 @@ export default function ArticleEditor() {
   const [copied, setCopied] = useState<boolean>(false);
   const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const titleTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverInfo, setDragOverInfo] = useState<{ index: number, position: 'top' | 'bottom' } | null>(null);
@@ -1334,6 +1336,10 @@ ${article.content || ''}`;
             <Button onClick={handleSave} className="h-12 px-8 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl  font-bold transition-all flex items-center gap-2 border border-emerald-400 hover:scale-105">
               <Save className="w-4 h-4" /> <span className="hidden sm:inline">บันทึก</span>
             </Button>
+            <Button onClick={() => setToolsOpen(true)} variant="outline" className="h-12 px-5 rounded-2xl font-bold flex items-center gap-2 bg-white" aria-label="เครื่องมือ AI">
+              <Sparkles className="w-4 h-4 text-emerald-600" /> <span className="hidden sm:inline">เครื่องมือ AI</span>
+            </Button>
+            <ArticleTools open={toolsOpen} onClose={() => setToolsOpen(false)} article={article} onApply={content => handleUpdateField('content', content)} />
             <Button onClick={() => setPublishOpen(true)} variant="outline" className="h-12 px-6 rounded-2xl font-bold flex items-center gap-2 border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50">
               <Send className="w-4 h-4" /> <span className="hidden sm:inline">เผยแพร่</span>
             </Button>

@@ -25,6 +25,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import AppLayout from '@/components/AppLayout';
+import { listKnowledge } from '@/lib/tools';
+import { knowledgeSources } from '@/lib/knowledge';
 import PublicationList from '@/components/PublicationList';
 import { generateArticle } from '@/services/ai';
 import { saveArticle, fetchUserArticles, fetchArticleById } from '@/lib/articles';
@@ -1026,6 +1028,13 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
         imageApiPrompt: cfg.imageApiPrompt
   });
 
+  // แนบข้อมูลแบรนด์ของโปรเจ็กต์ โหลดไม่ได้ก็เจนต่อแบบไม่มี
+  const addKnowledge = async (config: any) => {
+    if (!context) return;
+    const list = await listKnowledge(context.workspaceId).catch(() => []);
+    config.includeSources = [...(config.includeSources || []), ...knowledgeSources(list, context.campaignId)];
+  };
+
   const processItem = React.useCallback((input: ArticleItem) => {
     if (activeWorkersRef.current.has(input.id)) return;
     updateActiveWorkers(true, input.id);
@@ -1037,6 +1046,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
         const cfg = configRef.current;
         // Merge global configuration with row-specific overrides
         const activeConfig = buildActiveConfig(input, cfg);
+        await addKnowledge(activeConfig);
 
         const tempArticleId = `temp_${input.id}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
         const placeholderArticle = {
@@ -1208,6 +1218,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
     setRegeneratingIds(prev => [...prev, article.id]);
     notify(`เริ่มเจน "${title}" ใหม่ — ใช้เวลาสักครู่`);
     try {
+      // ค่าเดิมอาจมีข้อมูลแบรนด์ชุดเก่าติดมา
+      config.includeSources = (config.includeSources || []).filter((s: string) => !s.startsWith('ข้อมูลจริงของแบรนด์'));
+      await addKnowledge(config);
       const content = await generateArticle(keyword, title, config);
       if (!content || !content.trim()) throw new Error('AI ไม่ได้ส่งเนื้อหาบทความกลับมา');
 

@@ -9,6 +9,7 @@ import { isPrivateOrUnsafeUrl } from "./urlSafety";
 import { registerKeywordRoutes } from "./keywordSuggest";
 import { registerWordPressRoutes } from "./wordpressRoutes";
 import { createAutoblog } from "./autoblog";
+import { createTools } from "./tools";
 import { createServerEnv } from "./articleEnv";
 
 export type CropWatermark = (buf: Buffer) => Promise<Buffer>;
@@ -108,10 +109,7 @@ export function createApiApp({ cropWatermark, shrinkImage }: {
 
   // Autoblog: ต้องมี secret key เพราะตัวรันงานทำงานโดยไม่มีผู้ใช้ล็อกอินอยู่
   if (supabaseAdmin && process.env.SUPABASE_SECRET_KEY) {
-    const autoblog = createAutoblog({
-      db: supabaseAdmin,
-      publish: wordpress.publishArticle,
-      makeEnv: () => createServerEnv({
+    const makeEnv = () => createServerEnv({
         settings: () => getGlobalAISettings(),
         image: (prompt, aspectRatio) => generateImageWithLLMGateway(prompt, aspectRatio),
         store: async (bytes, contentType) => {
@@ -122,7 +120,13 @@ export function createApiApp({ cropWatermark, shrinkImage }: {
           if (error) throw new Error(`อัปโหลดรูปไม่สำเร็จ: ${error.message}`);
           return bucket.getPublicUrl(name).data.publicUrl;
         },
-      }),
+    });
+    const tools = createTools({ db: supabaseAdmin, findSite: wordpress.findSite, connectionFor: wordpress.connectionFor, makeEnv });
+    app.use('/api/tools', rateLimit(60, 10 * 60 * 1000));
+    tools.register(app);
+    const autoblog = createAutoblog({
+      db: supabaseAdmin, publish: wordpress.publishArticle, makeEnv,
+      addLinks: async (userId, siteId, markdown, keyword) => (await tools.addLinks(userId, siteId, markdown, keyword)).markdown,
     });
     app.use('/api/autoblog', rateLimit(120, 10 * 60 * 1000));
     autoblog.register(app);

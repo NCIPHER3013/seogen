@@ -175,6 +175,8 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
         error: null,
         locked_at: null,
       });
+      // ให้ดัชนีลิงก์ภายในดึงใหม่ครั้งหน้า (ยังไม่รัน migration 0004 ก็ไม่เป็นไร ค่า error ถูกเมิน)
+      await db.from('sites').update({ indexed_at: null }).eq('id', site.id);
       return { url: post.url, status: post.status, updated: !!row.wp_post_id };
     } catch (e: any) {
       await update({ error: e instanceof WpError ? e.message : 'เกิดข้อผิดพลาด', locked_at: null }).catch(() => {});
@@ -186,5 +188,5 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
     res.json(await publishArticle(req.user.id, req.body));
   }));
 
-  return { publishArticle };
+  return { publishArticle, findSite, connectionFor };
 }

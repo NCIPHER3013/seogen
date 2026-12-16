@@ -114,6 +114,7 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
     { to: "/articles", icon: FileText, label: "บทความ" },
     { to: "/autoblog", icon: CalendarClock, label: "Autoblog" },
     { to: "/topical-map", icon: Map, label: "Topical Map" },
+    { to: "/knowledge", icon: FileText, label: "ข้อมูลแบรนด์" },
     { to: "/sites", icon: Globe, label: "เว็บไซต์" }
   ];
 
