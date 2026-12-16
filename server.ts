@@ -22,7 +22,10 @@ async function cropWatermarkBottom(buf: Buffer): Promise<Buffer> {
 }
 
 export async function createApp() {
-  const app = createApiApp({ cropWatermark: cropWatermarkBottom });
+  const app = createApiApp({
+    cropWatermark: cropWatermarkBottom,
+    shrinkImage: buf => sharp(buf).resize({ width: 1440, withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(),
+  });
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production" && !process.env.NETLIFY) {
@@ -49,6 +52,8 @@ if (!process.env.NETLIFY) {
     const PORT = Number(process.env.PORT) || 3000;
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on http://localhost:${PORT}`);
+      // ในเครื่อง: ดูคิว Autoblog ทุก 30 วินาที (บน Cloudflare ใช้ Cron แทน)
+      if (app.locals.autoblogTick) setInterval(() => app.locals.autoblogTick(), 30000);
     });
   });
 }

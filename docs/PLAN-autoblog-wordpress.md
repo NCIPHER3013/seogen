@@ -220,6 +220,8 @@ Supabase: Postgres (RLS ตาม workspace) + Storage (ภาพ) + Auth
 
 ### เฟส 3 — เจนฝั่งเซิร์ฟเวอร์ + Autoblog + ปฏิทิน · ขนาด L (ใหญ่ที่สุด)
 
+> สถานะ 16 ธ.ค. 2026: เขียนโค้ดแล้ว รอรัน migration 0003 และทดสอบจริง · ใช้ Cron Trigger + ตาราง `jobs` แทน Cloudflare Workflows (ทำทีละงาน) · **ยังไม่ทำ:** แจ้งเตือนทางอีเมล/LINE, ตรวจเครดิต (เฟส 5), จำกัดงานพร้อมกันตามแผน, ความคืบหน้าราย ขั้น/retry แยกรายภาพ
+
 **ย้ายการเจน**
 - แยกแกนของ `generateArticle` ออกจาก `src/services/ai.ts` เป็นโมดูลกลางที่ไม่พึ่ง DOM/localStorage (เรียก LLM และ LLM Gateway ตรง แทน `/api/...` แบบ relative)
 - ส่วนที่พึ่งเบราว์เซอร์ต้องทำใหม่ฝั่งเซิร์ฟเวอร์: บีบอัดภาพ (canvas → Cloudflare Images binding ที่มีอยู่แล้ว), อัปโหลดด้วย service key, ตัด fallback IndexedDB ทิ้ง

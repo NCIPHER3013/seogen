@@ -19,7 +19,23 @@ async function cropWatermark(buf: Buffer): Promise<Buffer> {
   return Buffer.from(await result.response().arrayBuffer());
 }
 
-const app = createApiApp({ cropWatermark });
+async function shrinkImage(buf: Buffer): Promise<Buffer> {
+  const result = await (env as any).IMAGES
+    .input(toStream(buf))
+    .transform({ width: 1440, fit: "scale-down" })
+    .output({ format: "image/jpeg", quality: 85 });
+  return Buffer.from(await result.response().arrayBuffer());
+}
+
+const app = createApiApp({ cropWatermark, shrinkImage });
 app.listen(3000);
 
-export default httpServerHandler({ port: 3000 });
+const http = httpServerHandler({ port: 3000 });
+
+export default {
+  fetch: http.fetch!.bind(http),
+  // Cron ใน wrangler.jsonc: สร้างงานจากตารางเวลาและทำงานที่ถึงคิว
+  scheduled(_event: unknown, _env: unknown, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    if (app.locals.autoblogTick) ctx.waitUntil(app.locals.autoblogTick());
+  },
+};

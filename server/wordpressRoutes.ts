@@ -117,15 +117,15 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
     res.json({ ok: true });
   }));
 
-  app.post('/api/wp/publish', handle(async (req, res) => {
-    const { articleId, siteId, status, date, categoryIds, tags, slug, excerpt } = req.body || {};
+  async function publishArticle(userId: string, body: any) {
+    const { articleId, siteId, status, date, categoryIds, tags, slug, excerpt } = body || {};
     if (!['draft', 'publish', 'future'].includes(status)) throw new WpError('สถานะโพสต์ไม่ถูกต้อง');
     if (status === 'future' && !(new Date(date).getTime() > Date.now())) throw new WpError('เวลาที่ตั้งโพสต์ต้องเป็นอนาคต');
     if (typeof articleId !== 'string' || !UUID.test(articleId)) throw new WpError('กรุณาบันทึกบทความก่อนเผยแพร่');
 
-    const site = await findSite(req.user.id, siteId, EDIT);
+    const site = await findSite(userId, siteId, EDIT);
     const article = must(await db.from('articles').select('id, title, content, keyword')
-      .eq('id', articleId).eq('user_id', req.user.id).maybeSingle());
+      .eq('id', articleId).eq('user_id', userId).maybeSingle());
     if (!article) throw new WpError('ไม่พบบทความ', 404);
     if (!article.title?.trim() || !article.content?.trim()) throw new WpError('บทความยังไม่มีชื่อหรือเนื้อหา');
     const conn = await connectionFor(site);
@@ -175,10 +175,16 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
         error: null,
         locked_at: null,
       });
-      res.json({ url: post.url, status: post.status, updated: !!row.wp_post_id });
+      return { url: post.url, status: post.status, updated: !!row.wp_post_id };
     } catch (e: any) {
       await update({ error: e instanceof WpError ? e.message : 'เกิดข้อผิดพลาด', locked_at: null }).catch(() => {});
       throw e;
     }
+  }
+
+  app.post('/api/wp/publish', handle(async (req, res) => {
+    res.json(await publishArticle(req.user.id, req.body));
   }));
+
+  return { publishArticle };
 }

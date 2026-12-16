@@ -8,6 +8,8 @@ import { createClient } from "@supabase/supabase-js";
 import { isPrivateOrUnsafeUrl } from "./urlSafety";
 import { registerKeywordRoutes } from "./keywordSuggest";
 import { registerWordPressRoutes } from "./wordpressRoutes";
+import { createAutoblog } from "./autoblog";
+import { createServerEnv } from "./articleEnv";
 
 export type CropWatermark = (buf: Buffer) => Promise<Buffer>;
 
@@ -18,7 +20,11 @@ export function watermarkCropPx(width: number, height: number): number {
   return height - cropPx < 256 ? 0 : cropPx; // กันภาพเล็กผิดปกติ
 }
 
-export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }) {
+export function createApiApp({ cropWatermark, shrinkImage }: {
+  cropWatermark: CropWatermark;
+  /** ย่อรูปก่อนอัปโหลด สำหรับงานที่เจนบนเซิร์ฟเวอร์ */
+  shrinkImage?: CropWatermark;
+}) {
   const app = express();
 
   app.use(cors());
@@ -98,7 +104,30 @@ export function createApiApp({ cropWatermark }: { cropWatermark: CropWatermark }
 
   // WordPress: จัดการเว็บไซต์และเผยแพร่
   app.use(['/api/sites', '/api/wp'], rateLimit(60, 10 * 60 * 1000));
-  registerWordPressRoutes(app, supabaseAdmin, { credKey: process.env.WP_CRED_KEY || '' });
+  const wordpress = registerWordPressRoutes(app, supabaseAdmin, { credKey: process.env.WP_CRED_KEY || '' });
+
+  // Autoblog: ต้องมี secret key เพราะตัวรันงานทำงานโดยไม่มีผู้ใช้ล็อกอินอยู่
+  if (supabaseAdmin && process.env.SUPABASE_SECRET_KEY) {
+    const autoblog = createAutoblog({
+      db: supabaseAdmin,
+      publish: wordpress.publishArticle,
+      makeEnv: () => createServerEnv({
+        settings: () => getGlobalAISettings(),
+        image: (prompt, aspectRatio) => generateImageWithLLMGateway(prompt, aspectRatio),
+        store: async (bytes, contentType) => {
+          const small = shrinkImage ? await shrinkImage(bytes) : bytes;
+          const name = `articles/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.jpg`;
+          const bucket = supabaseAdmin.storage.from('images');
+          const { error } = await bucket.upload(name, small, { cacheControl: '31536000', contentType: small === bytes ? contentType : 'image/jpeg' });
+          if (error) throw new Error(`อัปโหลดรูปไม่สำเร็จ: ${error.message}`);
+          return bucket.getPublicUrl(name).data.publicUrl;
+        },
+      }),
+    });
+    app.use('/api/autoblog', rateLimit(120, 10 * 60 * 1000));
+    autoblog.register(app);
+    app.locals.autoblogTick = autoblog.tick;
+  }
 
   // ข้อมูลผู้ใช้ปัจจุบัน (หน้าเว็บใช้ตัดสินว่าแสดงเมนูแอดมินไหม)
   app.get('/api/me', (req: any, res) => {

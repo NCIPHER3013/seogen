@@ -5,6 +5,7 @@ import AuthPage from './pages/AuthPage';
 import Dashboard from './pages/Dashboard';
 import CampaignPage from './pages/CampaignPage';
 import Sites from './pages/Sites';
+import Autoblog from './pages/Autoblog';
 import ArticleEditor from './pages/ArticleEditor';
 import AdminPanel from './pages/AdminPanel';
 import Articles from './pages/Articles';
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin" element={<AdminPanel />} />
         <Route path="/articles" element={<Articles />} />
         <Route path="/sites" element={<Sites />} />
+        <Route path="/autoblog" element={<Autoblog />} />
         <Route path="/topical-map" element={<TopicalMap />} />
         
         {/* Placeholder for missing routes */}

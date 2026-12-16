@@ -1,6 +1,13 @@
+import dotenv from 'dotenv';
 import pg from 'pg';
+// อ่านค่าจาก .env.local ห้ามเขียนรหัสลงในไฟล์
+dotenv.config({ path: '.env.local', quiet: true });
 const pool = new pg.Pool({
-  connectionString: 'postgresql://postgres:Inw543221op++@db.jkfyyidrrjenvwdxljze.supabase.co:5432/postgres',
+  host: `db.${new URL(process.env.VITE_SUPABASE_URL).hostname.split('.')[0]}.supabase.co`,
+  port: 5432,
+  user: 'postgres',
+  database: 'postgres',
+  password: process.env.SUPABASE_DB_PASSWORD,
   ssl: { rejectUnauthorized: false },
 });
 

@@ -14,5 +14,7 @@
   "images": { "binding": "IMAGES" },
   // เก็บค่าตัวแปรที่ตั้งใน Dashboard ไว้ ไม่ให้ deploy ลบทิ้ง
   "keep_vars": true,
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // ตัวรันคิว Autoblog (ต้องใช้แผน Workers Paid เพราะการเจนหนึ่งบทความใช้หลายนาที)
+  "triggers": { "crons": ["* * * * *"] }
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutDashboard, Plus, FileText, User, Sparkles, LogOut, Menu, X, Users, Loader2, Map, Globe } from 'lucide-react';
+import { CalendarClock, LayoutDashboard, Plus, FileText, User, Sparkles, LogOut, Menu, X, Users, Loader2, Map, Globe } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -112,6 +112,7 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
     { to: "/dashboard", icon: LayoutDashboard, label: "ภาพรวม" },
     { to: "/campaign/new", icon: Plus, label: "สร้างแคมเปญ" },
     { to: "/articles", icon: FileText, label: "บทความ" },
+    { to: "/autoblog", icon: CalendarClock, label: "Autoblog" },
     { to: "/topical-map", icon: Map, label: "Topical Map" },
     { to: "/sites", icon: Globe, label: "เว็บไซต์" }
   ];
