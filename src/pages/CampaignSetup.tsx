@@ -90,7 +90,10 @@ interface ArticleConfig {
   headingCase?: string;
   knowledgeMode?: string;
   cta?: string;
+  reviewed?: boolean; // ตั้งค่า SEO แล้ว กดสร้างได้
+
   keyTakeaways?: boolean;
+  aeo?: boolean;
   conclusion?: boolean;
   faqs?: boolean;
   articleSize?: string;
@@ -690,7 +693,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
         id: item.id || Date.now().toString() + Math.random(),
         keyword: item.keyword.trim(),
         title: item.title.trim(),
-        language: 'English (US)'
+        language: language === 'english' ? 'English (US)' : 'thai'
       }));
       setInputs([
         ...inputs,
@@ -786,7 +789,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
   const [tone, setTone] = usePersistentState('tone', 'professional');
   const [copywritingFramework, setCopywritingFramework] = usePersistentState('copywritingFramework', '');
   const [pov, setPov] = usePersistentState('pov', 'third');
-  const [language, setLanguage] = usePersistentState('language', 'english');
+  const [language, setLanguage] = usePersistentState('language', 'thai');
   const [lengthWords, setLengthWords] = usePersistentState<number[]>('lengthWords', [1500]);
   
   const [coverToggle, setCoverToggle] = usePersistentState('coverToggle', true);
@@ -1014,6 +1017,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
         knowledgeMode: input.overrides?.knowledgeMode,
         cta: input.overrides?.cta,
         keyTakeaways: input.overrides?.keyTakeaways,
+        aeo: input.overrides?.aeo,
         conclusion: input.overrides?.conclusion,
         faqs: input.overrides?.faqs,
         articleSize: input.overrides?.articleSize,
@@ -1300,6 +1304,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
   const generateSelectedInputs = () => {
     const selectedInputs = inputs.filter(input => selectedInputIds.includes(input.id));
     const newInputsToQueue = selectedInputs.filter(input => !generatingQueue.some(item => item.id === input.id));
+    const unset = newInputsToQueue.filter(input => !input.overrides?.reviewed).length;
+    if (unset && !window.confirm(`มี ${unset} บทความที่ยังไม่ได้ตั้งค่า SEO
+กด ตกลง เพื่อข้าม และใช้ค่ามาตรฐานของแคมเปญ`)) return;
     
     if (newInputsToQueue.length > 0) {
       setGeneratingQueue(prev => [...prev, ...newInputsToQueue]);
@@ -1344,7 +1351,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
 
   const saveOverrides = () => {
     if (!editingItem) return;
-    setInputs(inputs.map(i => i.id === editingItem.id ? editingItem : i));
+    setInputs(inputs.map(i => i.id === editingItem.id ? { ...editingItem, overrides: { ...(editingItem.overrides || {}), reviewed: true } } : i));
     setEditingItem(null);
   };
 
@@ -1515,7 +1522,8 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                         const isSelected = selectedInputIds.includes(input.id);
                         const queued = generatingQueue.some(i => i.id === input.id);
                         const activeLang = input.overrides?.language || language;
-                        const customized = !!input.overrides && Object.values(input.overrides).some(v => Array.isArray(v) ? v.length > 0 : !!v);
+                        const ready = !!input.overrides?.reviewed;
+                        const customized = !!input.overrides && Object.entries(input.overrides).some(([k, v]) => k !== 'reviewed' && (Array.isArray(v) ? v.length > 0 : !!v));
                         return (
                           <li key={input.id} className={`flex items-center gap-3 px-4 py-3 transition-colors ${isSelected ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}`}>
                             <Checkbox
@@ -1533,7 +1541,13 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                             </button>
                             <Button variant="ghost" size="icon" className="size-9 text-slate-500" onClick={() => setEditingItem(input)} title="ตั้งค่าบทความนี้"><Edit3 className="w-4 h-4" /></Button>
                             <Button variant="ghost" size="icon" className="size-9 text-slate-400 hover:text-red-600 hover:bg-red-50" onClick={() => removeInput(input.id)} title="ลบ"><Trash2 className="w-4 h-4" /></Button>
-                            <Button className="h-9 px-4 text-sm" onClick={() => startGenerating(input)} disabled={queued}>
+                            {!ready && !queued && (
+                              <>
+                                <Button variant="outline" className="h-9 px-3 text-sm border-emerald-600 text-emerald-700" onClick={() => setEditingItem(input)}>ตั้งค่า SEO</Button>
+                                <button type="button" className="text-sm font-medium text-slate-500 underline hover:text-slate-900" onClick={() => startGenerating(input)} title="ใช้ค่าตั้งค่ามาตรฐานของแคมเปญ แล้วสร้างทันที">ข้าม สร้างเลย</button>
+                              </>
+                            )}
+                            <Button className="h-9 px-4 text-sm" onClick={() => startGenerating(input)} disabled={queued || !ready} title={ready ? undefined : 'ตั้งค่า SEO และบันทึกก่อน หรือกด "ข้าม สร้างเลย"'}>
                               {queued ? <><Loader2 className="w-4 h-4 animate-spin" /> ในคิว</> : <><Sparkles className="w-4 h-4" /> สร้าง</>}
                             </Button>
                           </li>
@@ -1622,7 +1636,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                               tags={sitemaps} 
                               setTags={setSitemaps} 
                               placeholder="https://example.com/sitemap.xml" 
-                              buttonText="Add Sitemap"
+                              buttonText="เพิ่ม Sitemap"
                             />
                           </div>
                           <p className="text-sm font-medium text-slate-400 ml-2">เพิ่ม Sitemap เพื่อให้ AI ค้นหาลิงก์ภายในได้ครอบคลุมมากขึ้น</p>
@@ -1643,21 +1657,24 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                       
                       <div className="space-y-6">
                         <div className="space-y-2">
-                          <Label className="text-base font-bold text-slate-700 ml-2">น้ำเสียง (Tone)</Label>
+                          <Label className="text-base font-bold text-slate-700 ml-2">น้ำเสียง</Label>
                           <Select value={tone} onValueChange={setTone}>
                             <SelectTrigger className="w-full">
                               <SelectValue placeholder="เลือกสไตล์" />
                             </SelectTrigger>
                             <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
-                              <SelectItem value="professional" className="rounded-xl py-2.5 cursor-pointer">เป็นทางการ (Professional)</SelectItem>
-                              <SelectItem value="conversational" className="rounded-xl py-2.5 cursor-pointer">เป็นกันเอง (Conversational)</SelectItem>
-                              <SelectItem value="persuasive" className="rounded-xl py-2.5 cursor-pointer">เพื่อการขาย (Persuasive)</SelectItem>
+                              <SelectItem value="professional" className="rounded-xl py-2.5 cursor-pointer">ทางการ น่าเชื่อถือ</SelectItem>
+                              <SelectItem value="conversational" className="rounded-xl py-2.5 cursor-pointer">เป็นกันเอง อ่านง่าย</SelectItem>
+                              <SelectItem value="persuasive" className="rounded-xl py-2.5 cursor-pointer">เพื่อการขาย ชวนให้ติดต่อ</SelectItem>
+                              <SelectItem value="academic" className="rounded-xl py-2.5 cursor-pointer">วิชาการ อ้างอิงเหตุผล</SelectItem>
+                              <SelectItem value="friendly" className="rounded-xl py-2.5 cursor-pointer">อบอุ่น ให้คำแนะนำ</SelectItem>
+                              <SelectItem value="funny" className="rounded-xl py-2.5 cursor-pointer">สนุก มีอารมณ์ขัน</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                         
                         <div className="space-y-2">
-                          <Label className="text-base font-bold text-slate-700 ml-2">โครงสร้างบทความ (Framework)</Label>
+                          <Label className="text-base font-bold text-slate-700 ml-2">โครงสร้างบทความ</Label>
                           <Select value={copywritingFramework || 'standard'} onValueChange={(val) => setCopywritingFramework(val === 'standard' ? '' : val)}>
                             <SelectTrigger className="w-full">
                               <SelectValue placeholder="ปกติ (มาตรฐาน SEO)" />
@@ -1672,27 +1689,28 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                         </div>
                         
                         <div className="space-y-2">
-                          <Label className="text-base font-bold text-slate-700 ml-2">มุมมอง (POV)</Label>
+                          <Label className="text-base font-bold text-slate-700 ml-2">มุมมองผู้เล่า</Label>
                           <Select value={pov} onValueChange={setPov}>
                             <SelectTrigger className="w-full">
                               <SelectValue placeholder="เลือกมุมมอง" />
                             </SelectTrigger>
                             <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
-                              <SelectItem value="first" className="rounded-xl py-2.5 cursor-pointer">บุรุษที่ 1</SelectItem>
-                              <SelectItem value="third" className="rounded-xl py-2.5 cursor-pointer">บุรุษที่ 3</SelectItem>
+                              <SelectItem value="first" className="rounded-xl py-2.5 cursor-pointer">บุรุษที่ 1 (เรา)</SelectItem>
+                              <SelectItem value="second" className="rounded-xl py-2.5 cursor-pointer">บุรุษที่ 2 (คุณ)</SelectItem>
+                              <SelectItem value="third" className="rounded-xl py-2.5 cursor-pointer">บุรุษที่ 3 (เขา ผู้ใช้ ลูกค้า)</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                         
                         <div className="space-y-2">
-                          <Label className="text-base font-bold text-slate-700 ml-2">ภาษา (Language)</Label>
+                          <Label className="text-base font-bold text-slate-700 ml-2">ภาษาของบทความ</Label>
                           <Select value={language} onValueChange={setLanguage}>
                             <SelectTrigger className="w-full">
                               <SelectValue placeholder="เลือกภาษา" />
                             </SelectTrigger>
                             <SelectContent className="rounded-2xl border border-slate-100 shadow-sm p-2">
-                              <SelectItem value="english" className="rounded-xl py-2.5 cursor-pointer">English (US)</SelectItem>
-                              <SelectItem value="thai" className="rounded-xl py-2.5 cursor-pointer">ภาษาไทย (Thai)</SelectItem>
+                              <SelectItem value="english" className="rounded-xl py-2.5 cursor-pointer">อังกฤษ</SelectItem>
+                              <SelectItem value="thai" className="rounded-xl py-2.5 cursor-pointer">ไทย</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -1961,7 +1979,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                         <span className="bg-blue-100 text-blue-600 p-1.5 rounded-lg mr-2.5"><Type className="w-4 h-4"/></span>
                         ชื่อบทความ
                       </Label>
-                      <Button variant="ghost" onClick={() => alert('Generative feature is coming soon!')} className="text-emerald-700 font-semibold h-9 px-3 text-sm rounded-lg bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
+                      <Button variant="ghost" onClick={() => alert('ปุ่มนี้ยังไม่เปิดใช้งาน')} className="text-emerald-700 font-semibold h-9 px-3 text-sm rounded-lg bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
                         <Sparkles className="w-4 h-4 mr-1.5"/> ให้ AI คิดชื่อ
                       </Button>
                     </div>
@@ -1980,14 +1998,14 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                         <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5"><Hash className="w-4 h-4"/></span>
                         คีย์เวิร์ดที่ต้องใส่ในบทความ
                       </Label>
-                      <Button variant="ghost" onClick={() => alert('Generative feature is coming soon!')} className="text-emerald-700 font-semibold h-9 px-3 text-sm rounded-lg bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
+                      <Button variant="ghost" onClick={() => alert('ปุ่มนี้ยังไม่เปิดใช้งาน')} className="text-emerald-700 font-semibold h-9 px-3 text-sm rounded-lg bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-700 transition-colors shadow-sm">
                         <Sparkles className="w-4 h-4 mr-1.5"/> ให้ AI แนะนำ
                       </Button>
                     </div>
                     <DynamicInputList 
                       items={editingItem?.overrides?.secondaryKeywords || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), secondaryKeywords: items}} : null)} 
-                      placeholder="how to bake bread" 
+                      placeholder="เช่น ยิงเลเซอร์โลโก้ ราคา" 
                       buttonText="เพิ่มคีย์เวิร์ด"
                     />
                     <p className="text-[13px] text-slate-500 pt-2 leading-relaxed">AI จะแทรกคำเหล่านี้ลงในบทความ ควรเป็นคำที่เกี่ยวกับหัวข้อและสะกดให้ถูกต้อง</p>
@@ -2001,86 +2019,93 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                   <div className="space-y-3 py-6">
                     <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                       <span className="bg-emerald-100 text-emerald-600 p-1.5 rounded-lg mr-2.5"><FileText className="w-4 h-4"/></span>
-                      Language
+                      ภาษาของบทความ
                     </Label>
                     <Select 
                       value={editingItem?.overrides?.language || language} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), language: val}} : null)}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent className="rounded-xl">
-                        <SelectItem value="english" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">English (US)</SelectItem>
-                        <SelectItem value="thai" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Thai</SelectItem>
+                        <SelectItem value="english" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">อังกฤษ</SelectItem>
+                        <SelectItem value="thai" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ไทย</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[13px] text-slate-500">The language in which all articles will be written in.</p>
+                    <p className="text-[13px] text-slate-500">บทความจะเขียนเป็นภาษานี้</p>
                   </div>
 
                   <div className="space-y-3 py-6">
                     <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                       <span className="bg-blue-100 text-blue-600 p-1.5 rounded-lg mr-2.5"><BookOpen className="w-4 h-4"/></span>
-                      Target Country
+                      ประเทศเป้าหมาย
                     </Label>
                     <Select 
-                      value={editingItem?.overrides?.targetCountry || "united_states"} 
+                      value={editingItem?.overrides?.targetCountry || "thailand"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), targetCountry: val}} : null)}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent className="rounded-xl">
-                        <SelectItem value="united_states" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">United States</SelectItem>
-                        <SelectItem value="thailand" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Thailand</SelectItem>
+                        <SelectItem value="united_states" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">สหรัฐอเมริกา</SelectItem>
+                        <SelectItem value="thailand" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ไทย</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[13px] text-slate-500">Generate location-specific content. Important for features like Connect to Web and External Linking.</p>
+                    <p className="text-[13px] text-slate-500">เนื้อหาจะอ้างอิงบริบทของประเทศนี้</p>
                   </div>
                   
                   <div className="space-y-3 py-6">
                     <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                       <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5"><Type className="w-4 h-4"/></span>
-                      Tone of Voice
+                      น้ำเสียง
                     </Label>
-                    <Input 
-                      placeholder="e.g. Professional, Funny, Academic"
-                      value={editingItem?.overrides?.tone || tone} 
-                      onChange={(e) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), tone: e.target.value}} : null)}
-                      className="font-bold text-slate-800 placeholder:text-slate-300 placeholder:font-medium h-12 text-base"
-                    />
-                    <p className="text-[13px] text-slate-500">Examples: funny, informal, academic</p>
+                    <Select
+                      value={editingItem?.overrides?.tone || tone}
+                      onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), tone: val}} : null)}>
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        <SelectItem value="professional" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ทางการ น่าเชื่อถือ</SelectItem>
+                        <SelectItem value="conversational" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">เป็นกันเอง อ่านง่าย</SelectItem>
+                        <SelectItem value="persuasive" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">เพื่อการขาย ชวนให้ติดต่อ</SelectItem>
+                        <SelectItem value="academic" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">วิชาการ อ้างอิงเหตุผล</SelectItem>
+                        <SelectItem value="friendly" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">อบอุ่น ให้คำแนะนำ</SelectItem>
+                        <SelectItem value="funny" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">สนุก มีอารมณ์ขัน</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[13px] text-slate-500">ลักษณะการพูดกับคนอ่าน</p>
                   </div>
 
                   <div className="space-y-3 py-6">
                     <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                       <span className="bg-rose-100 text-rose-600 p-1.5 rounded-lg mr-2.5"><Layout className="w-4 h-4"/></span>
-                      Point of View
+                      มุมมองผู้เล่า
                     </Label>
                     <Select 
                       value={editingItem?.overrides?.pov || pov} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), pov: val}} : null)}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent className="rounded-xl">
-                        <SelectItem value="automatic" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Automatic</SelectItem>
-                        <SelectItem value="first" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">First Person (I/We)</SelectItem>
-                        <SelectItem value="second" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Second Person (You)</SelectItem>
-                        <SelectItem value="third" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Third Person (He/She/They)</SelectItem>
+                        <SelectItem value="automatic" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ให้ AI เลือก</SelectItem>
+                        <SelectItem value="first" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">บุรุษที่ 1 (เรา)</SelectItem>
+                        <SelectItem value="second" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">บุรุษที่ 2 (คุณ)</SelectItem>
+                        <SelectItem value="third" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">บุรุษที่ 3 (เขา ผู้ใช้ ลูกค้า)</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[13px] text-slate-500">This will affect the pronouns used in the article.</p>
+                    <p className="text-[13px] text-slate-500">กำหนดคำสรรพนามที่ใช้ในบทความ</p>
                   </div>
 
                   <div className="space-y-3 py-6">
                     <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                       <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5"><Hash className="w-4 h-4"/></span>
-                      Formality
+                      ระดับภาษา
                     </Label>
                     <Select 
                       value={editingItem?.overrides?.formality || "automatic"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), formality: val}} : null)}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent className="rounded-xl">
-                        <SelectItem value="automatic" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Automatic</SelectItem>
-                        <SelectItem value="formal" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Formal</SelectItem>
-                        <SelectItem value="informal" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Informal</SelectItem>
+                        <SelectItem value="automatic" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ให้ AI เลือก</SelectItem>
+                        <SelectItem value="formal" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ภาษาทางการ</SelectItem>
+                        <SelectItem value="informal" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ภาษาพูด</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[13px] text-slate-500">Useful if selected language has both formal & informal verb conjugations.</p>
+                    <p className="text-[13px] text-slate-500">ใช้ภาษาเขียนสุภาพ หรือภาษาแบบพูดคุย</p>
                   </div>
                 </div>
                 )}
@@ -2092,9 +2117,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     <div className="space-y-2 pr-6">
                       <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                         <span className="bg-emerald-100 text-emerald-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-emerald-500 group-hover:text-white transition-colors"><Type className="w-4 h-4"/></span>
-                        Bold Emphasis
+                        ตัวหนา
                       </Label>
-                      <p className="text-sm text-slate-500 pl-14">We will bold important keywords in your article automatically.</p>
+                      <p className="text-sm text-slate-500 pl-14">ทำคำสำคัญให้เป็นตัวหนา</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-emerald-500 mr-2"
@@ -2107,9 +2132,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     <div className="space-y-2 pr-6">
                       <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                         <span className="bg-blue-100 text-blue-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-blue-500 group-hover:text-white transition-colors"><Type className="w-4 h-4 italic"/></span>
-                        Italics
+                        ตัวเอียง
                       </Label>
-                      <p className="text-sm text-slate-500 pl-14">We will use italics for subtle emphasis in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">ใช้ตัวเอียงเน้นข้อความเบาๆ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-blue-500 mr-2"
@@ -2122,9 +2147,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     <div className="space-y-2 pr-6">
                       <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                         <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-amber-500 group-hover:text-white transition-colors"><Layout className="w-4 h-4"/></span>
-                        Tables
+                        ตาราง
                       </Label>
-                      <p className="text-sm text-slate-500 pl-14">If appropriate, we'll include tables in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">ใส่ตารางเมื่อเนื้อหาเหมาะ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-primary mr-2"
@@ -2137,9 +2162,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     <div className="space-y-2 pr-6">
                       <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                         <span className="bg-rose-100 text-rose-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-rose-500 group-hover:text-white transition-colors"><AlignLeft className="w-4 h-4"/></span>
-                        Quotes
+                        กล่องคำแนะนำ
                       </Label>
-                      <p className="text-sm text-slate-500 pl-14">If appropriate, we'll include quotes/tips/recommendations in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">ใส่คำแนะนำหรือข้อความอ้างอิงเมื่อเหมาะ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-rose-500 mr-2"
@@ -2152,9 +2177,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     <div className="space-y-2 pr-6">
                       <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                         <span className="bg-amber-100 text-amber-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-amber-500 group-hover:text-white transition-colors"><List className="w-4 h-4"/></span>
-                        Lists
+                        รายการหัวข้อย่อย
                       </Label>
-                      <p className="text-sm text-slate-500 pl-14">If appropriate, we'll include bulleted or numbered lists in your article.</p>
+                      <p className="text-sm text-slate-500 pl-14">ใส่รายการแบบจุดหรือตัวเลขเมื่อเหมาะ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-amber-500 mr-2"
@@ -2164,19 +2189,19 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                   </div>
 
                   <div className="space-y-4 py-6">
-                    <Label className="text-[15px] font-semibold text-slate-900">Heading letter case</Label>
+                    <Label className="text-[15px] font-semibold text-slate-900">ตัวพิมพ์ของหัวข้อ (ภาษาอังกฤษ)</Label>
                     <Select 
                       value={editingItem?.overrides?.headingCase || "title"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), headingCase: val}} : null)}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent className="rounded-xl">
-                        <SelectItem value="title" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Title Case</SelectItem>
-                        <SelectItem value="sentence" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Sentence case</SelectItem>
-                        <SelectItem value="lower" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">lower case</SelectItem>
+                        <SelectItem value="title" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ขึ้นต้นตัวใหญ่ทุกคำ</SelectItem>
+                        <SelectItem value="sentence" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ตัวใหญ่เฉพาะตัวแรก</SelectItem>
+                        <SelectItem value="lower" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ตัวเล็กทั้งหมด</SelectItem>
                       </SelectContent>
                     </Select>
                     <div className="bg-white/80 p-6 rounded-2xl border border-white shadow-sm">
-                      <p className="text-sm text-slate-500 mb-2">Preview:</p>
+                      <p className="text-sm text-slate-500 mb-2">ตัวอย่าง:</p>
                       <p className="text-xl font-bold text-slate-800">
                         {editingItem?.overrides?.headingCase === 'sentence' ? 'How to build a website for your small business in new york' : 
                          editingItem?.overrides?.headingCase === 'lower' ? 'how to build a website for your small business in new york' : 
@@ -2208,20 +2233,20 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                 {activeModalTab === 'structure' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                   <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
-                    <Label className="text-[15px] font-semibold text-slate-900">Call-To-Action</Label>
+                    <Label className="text-[15px] font-semibold text-slate-900">ลิงก์ชวนติดต่อ (Call to action)</Label>
                     <Input 
                       placeholder="https://mywebsite.com/" 
                       value={editingItem?.overrides?.cta || ''}
                       onChange={(e) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), cta: e.target.value}} : null)}
                       className="font-bold text-slate-800 h-12 text-base"
                     />
-                    <p className="text-[13px] text-slate-500">We'll add an extra h3 to your articles with a call-to-action to this URL. Leave blank to opt-out.</p>
+                    <p className="text-[13px] text-slate-500">เพิ่มหัวข้อชวนให้คลิกไปลิงก์นี้ เว้นว่างได้ถ้าไม่ต้องการ</p>
                   </div>
 
                   <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">Key Takeaways</Label>
-                      <p className="text-sm text-slate-500">We'll add this section at the start of each article.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">สรุปประเด็นสำคัญ</Label>
+                      <p className="text-sm text-slate-500">ใส่ไว้ต้นบทความ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-emerald-500 mr-2"
@@ -2232,8 +2257,8 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
 
                   <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">Conclusion</Label>
-                      <p className="text-sm text-slate-500">We'll add this section at the end of each article.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">บทสรุป</Label>
+                      <p className="text-sm text-slate-500">ใส่ไว้ท้ายบทความ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-emerald-500 mr-2"
@@ -2242,10 +2267,22 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     />
                   </div>
 
+                  <div className="flex items-center justify-between gap-6 py-6">
+                    <div className="space-y-2 pr-6">
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">ให้ AI ค้นหาหยิบไปตอบได้ (AEO / AIO)</Label>
+                      <p className="text-sm text-slate-500">ตั้งหัวข้อเป็นคำถาม และตอบตรงประเด็นในสองประโยคแรก</p>
+                    </div>
+                    <Switch
+                      className="data-[state=checked]:bg-emerald-500 mr-2"
+                      checked={editingItem?.overrides?.aeo !== false}
+                      onCheckedChange={(checked) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), aeo: checked}} : null)}
+                    />
+                  </div>
+
                   <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">FAQs</Label>
-                      <p className="text-sm text-slate-500">We'll add this section at the end of each article.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">คำถามที่พบบ่อย</Label>
+                      <p className="text-sm text-slate-500">ใส่ไว้ท้ายบทความ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-emerald-500 mr-2"
@@ -2255,15 +2292,15 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                   </div>
 
                   <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
-                    <Label className="text-[15px] font-semibold text-slate-900">Article Size</Label>
+                    <Label className="text-[15px] font-semibold text-slate-900">ขนาดบทความ</Label>
                     <Select 
                       value={editingItem?.overrides?.articleSize || "medium"} 
                       onValueChange={(val) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), articleSize: val}} : null)}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent className="rounded-xl">
-                        <SelectItem value="small" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Small (3-5 headings)</SelectItem>
-                        <SelectItem value="medium" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Medium (5-8 headings)</SelectItem>
-                        <SelectItem value="large" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">Large (8+ headings)</SelectItem>
+                        <SelectItem value="small" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">สั้น (3–5 หัวข้อ)</SelectItem>
+                        <SelectItem value="medium" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">กลาง (5–8 หัวข้อ)</SelectItem>
+                        <SelectItem value="large" className="rounded-2xl py-4 px-4 text-lg cursor-pointer focus:bg-emerald-50 focus:text-emerald-700 font-bold transition-colors">ยาว (8 หัวข้อขึ้นไป)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -2275,9 +2312,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                   <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
                     <div className="flex justify-between items-center mb-6">
-                      <Label className="text-[15px] font-semibold text-slate-900">Sitemaps <span className="text-slate-400 font-bold ml-2">(Optional)</span></Label>
-                      <Button variant="ghost" onClick={() => alert('Sitemap crawl feature is coming soon!')} className="text-emerald-600 bg-emerald-50 rounded-2xl font-bold h-12 px-6 hover:bg-emerald-100 hover:text-emerald-700 transition-colors">
-                        <SearchCode className="w-5 h-5 mr-2"/> Find Sitemap
+                      <Label className="text-[15px] font-semibold text-slate-900">Sitemap ของเว็บ <span className="text-slate-400 font-bold ml-2">(ไม่บังคับ)</span></Label>
+                      <Button variant="ghost" onClick={() => alert('การค้นหา Sitemap อัตโนมัติยังไม่เปิดใช้งาน')} className="text-emerald-600 bg-emerald-50 rounded-2xl font-bold h-12 px-6 hover:bg-emerald-100 hover:text-emerald-700 transition-colors">
+                        <SearchCode className="w-5 h-5 mr-2"/> ค้นหา Sitemap
                       </Button>
                     </div>
                     <DynamicInputList 
@@ -2287,15 +2324,15 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                       buttonText="Add Sitemap"
                     />
                     <div className="pt-4">
-                      <p className="text-sm text-slate-500">Add sitemaps to include internal links from your website.<br/>Use commas , to include multiple patterns.</p>
-                      <p className="text-sm font-bold text-emerald-600 underline cursor-pointer pt-2 hover:text-emerald-700 transition-colors" onClick={() => alert('Test & Preview Links feature is coming soon!')}>Test & Preview Links</p>
+                      <p className="text-sm text-slate-500">ใส่ Sitemap เพื่อให้บทความลิงก์ไปหน้าอื่นในเว็บของคุณ</p>
+                      <p className="text-sm font-bold text-emerald-600 underline cursor-pointer pt-2 hover:text-emerald-700 transition-colors" onClick={() => alert('การทดสอบลิงก์ยังไม่เปิดใช้งาน')}>ทดสอบและดูลิงก์</p>
                     </div>
                   </div>
 
                   <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
                     <div className="flex items-center justify-between mb-4">
-                      <Label className="text-[15px] font-semibold text-slate-900">Links per H2</Label>
-                      <span className="text-sm font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">{editingItem?.overrides?.linksPerH2 !== undefined ? editingItem.overrides.linksPerH2 : 2} Links</span>
+                      <Label className="text-[15px] font-semibold text-slate-900">จำนวนลิงก์ต่อหัวข้อ</Label>
+                      <span className="text-sm font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">{editingItem?.overrides?.linksPerH2 !== undefined ? editingItem.overrides.linksPerH2 : 2} ลิงก์</span>
                     </div>
                     <div className="pt-4 pb-4">
                        <Slider 
@@ -2305,7 +2342,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                         className="py-2 [&_[role=slider]]:bg-emerald-500 [&_[role=slider]]:border-4 [&_[role=slider]]:border-white [&_[role=slider]]:w-8 [&_[role=slider]]:h-8 [&_[role=slider]]:shadow-lg [&_.bg-primary]:bg-emerald-500"
                       />
                     </div>
-                    <p className="text-sm text-slate-500">Links will be balanced between Internal Links and External Links.</p>
+                    <p className="text-sm text-slate-500">ระบบแบ่งระหว่างลิงก์ภายในและลิงก์ภายนอก</p>
                   </div>
                 </div>
                 )}
@@ -2314,20 +2351,20 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                 {activeModalTab === 'external-linking' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                   <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
-                    <Label className="text-[15px] font-semibold text-slate-900">Include Links</Label>
+                    <Label className="text-[15px] font-semibold text-slate-900">ลิงก์ที่ต้องใส่</Label>
                     <DynamicInputList 
                       items={editingItem?.overrides?.includeLinks || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), includeLinks: items}} : null)} 
                       placeholder="https://example.com" 
-                      buttonText="Add Link"
+                      buttonText="เพิ่มลิงก์"
                     />
-                    <p className="text-sm text-slate-500">We'll include these exact links in the article.</p>
+                    <p className="text-sm text-slate-500">ใส่ลิงก์เหล่านี้ในบทความ</p>
                   </div>
 
                   <div className="flex items-center justify-between gap-6 py-6 transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className="space-y-2 pr-6">
-                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">Automatic External Links</Label>
-                      <p className="text-sm text-slate-500">We'll scrape the internet for relevant articles in your niche & language.</p>
+                      <Label className="text-[15px] font-semibold text-slate-900 flex items-center">ลิงก์ภายนอกอัตโนมัติ</Label>
+                      <p className="text-sm text-slate-500">อ้างอิงแหล่งข้อมูลที่เกี่ยวข้องในภาษาเดียวกัน</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-emerald-500 mr-2"
@@ -2337,25 +2374,25 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                   </div>
 
                   <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
-                    <Label className="text-[15px] font-semibold text-slate-900">Include External Sources</Label>
+                    <Label className="text-[15px] font-semibold text-slate-900">ใช้เฉพาะเว็บเหล่านี้เป็นแหล่งอ้างอิง</Label>
                     <DynamicInputList 
                       items={editingItem?.overrides?.includeSources || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), includeSources: items}} : null)} 
                       placeholder="example.com" 
-                      buttonText="Add Website"
+                      buttonText="เพิ่มเว็บไซต์"
                     />
-                    <p className="text-sm text-slate-500">ONLY links from these websites will be included. Leave blank to include ALL websites.</p>
+                    <p className="text-sm text-slate-500">เว้นว่างได้ถ้าใช้ได้ทุกเว็บ</p>
                   </div>
 
                   <div className="py-6 space-y-4 transition-all duration-300 hover:-translate-y-0.5">
-                    <Label className="text-[15px] font-semibold text-slate-900">Exclude External Sources</Label>
+                    <Label className="text-[15px] font-semibold text-slate-900">ห้ามอ้างอิงเว็บเหล่านี้</Label>
                     <DynamicInputList 
                       items={editingItem?.overrides?.excludeSources || []} 
                       setItems={(items) => setEditingItem(prev => prev ? {...prev, overrides: {...(prev.overrides || {}), excludeSources: items}} : null)} 
                       placeholder="competitor.com" 
-                      buttonText="Add Website"
+                      buttonText="เพิ่มเว็บไซต์"
                     />
-                    <p className="text-sm text-slate-500">No links will be placed from these websites.</p>
+                    <p className="text-sm text-slate-500">จะไม่ใส่ลิงก์ไปเว็บเหล่านี้</p>
                   </div>
                 </div>
                 )}
@@ -2367,9 +2404,9 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     <div className="space-y-2 pr-6">
                       <Label className="text-[15px] font-semibold text-slate-900 flex items-center">
                         <span className="bg-red-100 text-red-600 p-1.5 rounded-lg mr-2.5 group-hover:bg-red-500 group-hover:text-white transition-colors"><Youtube className="w-4 h-4"/></span>
-                        Automate Youtube Videos
+                        แทรกวิดีโอ YouTube
                       </Label>
-                      <p className="text-sm text-slate-500 pl-14">We'll automatically find and include relevant YouTube videos.</p>
+                      <p className="text-sm text-slate-500 pl-14">หาวิดีโอที่เกี่ยวข้องมาแทรกให้อัตโนมัติ</p>
                     </div>
                     <Switch 
                       className="data-[state=checked]:bg-red-500 mr-2"

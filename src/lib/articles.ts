@@ -40,6 +40,23 @@ export async function fetchUserArticles(): Promise<Article[]> {
   return data || [];
 }
 
+/** รายการสำหรับหน้า "บทความ": ไม่ดึงเนื้อหา (ก้อนใหญ่สุด ทำให้โหลดช้า) */
+export async function fetchArticleList(userId: string): Promise<Article[]> {
+  const { data, error } = await supabase
+    .from('articles')
+    .select('id, user_id, title, status, seo_score, keyword, language, created_at, updated_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  if (error) throw new Error('โหลดบทความไม่สำเร็จ');
+  return (data || []) as Article[];
+}
+
+/** เนื้อหาเฉพาะบทความที่กำลังแสดง ใช้ทำข้อความตัวอย่าง */
+export async function fetchArticleContents(ids: string[]): Promise<Record<string, string>> {
+  const { data } = await supabase.from('articles').select('id, content').in('id', ids);
+  return Object.fromEntries((data || []).map(a => [a.id, a.content || '']));
+}
+
 export async function fetchArticleById(id: string): Promise<Article | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;

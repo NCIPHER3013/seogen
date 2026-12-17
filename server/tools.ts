@@ -3,7 +3,7 @@ import type { Express } from 'express';
 import type { ArticleEnv } from '../src/services/articleCore';
 import { fetchSitePages, insertLinks, linkPrompt, parseJson, pickPages, removeBadLinks, type Page } from './linking';
 import { auditSite } from './audit';
-import { checkMentions, keywordIdeas, metaDescription, sendWebhook, summarizeBrand, testWebhook } from './extras';
+import { checkMentions, keywordIdeas, metaDescription, sendWebhook, summarizeBrand, competitorSummary, testWebhook } from './extras';
 import type { Connection } from './wordpress';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -120,6 +120,7 @@ ${input.content.replace(/!\[[^\]]*\]\([^)]*\)/g, '').slice(0, 8000)}`);
       return auditSite([site.url, ...pages.map(p => p.url)], fetcher);
     }));
     app.post('/api/tools/summarize', handle(async req => ({ summary: await summarizeBrand(ask, req.body?.text) })));
+    app.post('/api/tools/competitor', handle(async req => ({ summary: await competitorSummary(ask, req.body?.text, req.body?.ours) })));
     app.post('/api/tools/meta', handle(async req => ({ description: await metaDescription(ask, req.body || {}) })));
     app.post('/api/tools/webhook-test', handle(async req => {
       await testWebhook(String(req.body?.url || ''), fetcher);

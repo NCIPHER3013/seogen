@@ -415,3 +415,9 @@
 .flow-line { stroke-dasharray: 6 8; animation: flow-dash 1.1s linear infinite; }
 .scan-beam { animation: scan-sweep 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .flow-line, .scan-beam { animation: none; } }
+
+/* Tailwind v4 ไม่ใส่รูปนิ้วให้ปุ่ม: ทุกอย่างที่กดได้ต้องเห็นว่ากดได้ */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], [role="checkbox"], [role="switch"], [role="radio"], [role="option"], summary, select, label[for], input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}

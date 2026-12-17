@@ -11,15 +11,16 @@ import { getWorkspaceId } from '@/lib/wordpress';
 import { listProjects } from '@/lib/autoblog';
 import { pdfText } from '@/lib/pdf';
 import { field, label, panel, primary, quiet, segment, segmentItem } from '@/lib/ui';
-import { deleteKnowledge, listKnowledge, saveKnowledge, summarizeBrand, type Knowledge as Item } from '@/lib/tools';
+import { deleteKnowledge, listKnowledge, saveKnowledge, summarizeBrand, summarizeCompetitor, type Knowledge as Item } from '@/lib/tools';
 
 const SOURCES = [['url', 'จากหน้าเว็บ', Globe], ['pdf', 'จากไฟล์ PDF', FileUp], ['type', 'พิมพ์เอง', PenLine]] as const;
 // สิ่งที่ AI ควรรู้ก่อนเขียนแทนแบรนด์ ดูจากคำในข้อมูลที่บันทึกไว้
 const FACTS: [string, RegExp][] = [
-  ['ธุรกิจทำอะไร', /ธุรกิจ|ให้บริการ|จำหน่าย|ผลิต/],
-  ['สินค้าและบริการ', /สินค้า|บริการ|งาน/],
+  ['ชื่อบริษัท', /ชื่อบริษัท|บริษัท|ห้างหุ้นส่วน|ร้าน/],
+  ['สินค้าหลัก', /สินค้าหลัก|บริการหลัก|สินค้าและบริการ|จำหน่าย|ให้บริการ/],
+  ['สินค้ารอง', /สินค้ารอง|บริการเสริม|อื่นๆ/],
   ['ราคา', /ราคา|บาท|ฟรี/],
-  ['จุดเด่น', /จุดเด่น|ประสบการณ์|รับประกัน|ยาวนาน|เชี่ยวชาญ/],
+  ['จุดแข็ง', /จุดแข็ง|จุดเด่น|ประสบการณ์|รับประกัน|ยาวนาน|เชี่ยวชาญ/],
   ['ช่องทางติดต่อ', /ติดต่อ|โทร|LINE|ไลน์|ที่อยู่|อีเมล/i],
 ];
 const empty = { title: '', content: '', campaignId: '', url: '' };
@@ -36,6 +37,7 @@ export default function Knowledge() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [open, setOpen] = useState('');
+  const [rival, setRival] = useState({ url: '', summary: '' });
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
@@ -99,6 +101,19 @@ export default function Knowledge() {
     });
   };
 
+  const scanRival = (e: React.FormEvent) => {
+    e.preventDefault();
+    work('rival', async () => {
+      const res = await apiFetch('/api/fetch-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: rival.url }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.text) throw new Error(data?.error || 'อ่านหน้านี้ไม่ได้');
+      const { summary } = await summarizeCompetitor(data.text, items.map(i => i.content).join('\n'));
+      setRival(r => ({ ...r, summary }));
+    });
+  };
+
   if (!user) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin" /></div>;
 
   const reading = busy === 'read' || busy === 'ai';
@@ -135,6 +150,17 @@ export default function Knowledge() {
           </div>
         </section>
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
+
+        <details className={`${panel} p-5`}>
+          <summary className="cursor-pointer font-semibold text-slate-900">สแกนเว็บคู่แข่ง</summary>
+          <p className="mt-1 text-sm text-slate-500">AI สรุปสินค้า ราคา จุดแข็ง และช่องว่างที่ทำคอนเทนต์แข่งได้ ผลนี้ใช้ดูประกอบ ไม่ถูกบันทึกเป็นข้อมูลของแบรนด์คุณ</p>
+          <form onSubmit={scanRival} className="mt-3 flex flex-wrap gap-2">
+            <input type="url" required className={`${field} !w-auto min-w-0 flex-1`} aria-label="ลิงก์เว็บคู่แข่ง" placeholder="https://เว็บคู่แข่ง.com"
+              value={rival.url} onChange={e => setRival({ url: e.target.value, summary: '' })} />
+            <button className={primary} disabled={!!busy}>{busy === 'rival' ? <Loader2 className="size-4 animate-spin" /> : <Globe className="size-4" />} สแกน</button>
+          </form>
+          {rival.summary && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">{rival.summary}</p>}
+        </details>
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(380px,480px)_1fr]">
           <section className={`${panel} space-y-4 p-5`} id="brand-add" aria-label="เพิ่มข้อมูล">

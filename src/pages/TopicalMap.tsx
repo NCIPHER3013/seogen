@@ -33,6 +33,11 @@ import {
 import { addToCampaign, fetchMapLinks, fetchQueuedKeys, linkMap, parseTitles, type PlanItem } from '@/lib/topicalCampaign';
 import type { Suggestion } from '../../server/keywordSuggest';
 import TopicalMindMap from '@/components/TopicalMindMap';
+import { Link } from 'react-router-dom';
+import ScheduleBranch from '@/components/ScheduleBranch';
+import { listKnowledge } from '@/lib/tools';
+import { knowledgeSources } from '@/lib/knowledge';
+import type { PlanItem as BranchItem } from '@/lib/topicalCampaign';
 import { parseMindmap } from '@/lib/mindmap';
 
 // System prompt text based on user requirements
@@ -246,6 +251,14 @@ export default function TopicalMap() {
   const [space, setSpace] = useState<{ userId: string; workspaceId: string; projects: Project[]; campaignId: string } | null>(null);
   const [links, setLinks] = useState<Record<string, string[]>>({});
   const [queued, setQueued] = useState<Set<string>>(new Set());
+  const [branch, setBranch] = useState<{ label: string; items: BranchItem[] } | null>(null);
+  const [brandFacts, setBrandFacts] = useState<string[] | null>(null); // null = ยังโหลดไม่เสร็จ
+  useEffect(() => {
+    if (!space) return;
+    listKnowledge(space.workspaceId)
+      .then(list => setBrandFacts(knowledgeSources(list, space.campaignId)))
+      .catch(() => setBrandFacts(null));
+  }, [space?.workspaceId, space?.campaignId]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [suggestError, setSuggestError] = useState('');
@@ -444,7 +457,7 @@ export default function TopicalMap() {
 3. ประเภทธุรกิจ: ${formData.businessType}
 4. สินค้า/บริการหลัก: ${formData.mainProduct || 'ไม่ระบุ'}
 5. กลุ่มลูกค้าเป้าหมาย: ${formData.targetAudience || 'วิเคราะห์ให้เหมาะสมกับธุรกิจ'}
-6. ข้อมูลเพิ่มเติม: ${formData.additionalInfo || 'ไม่มี'}`;
+6. ข้อมูลเพิ่มเติม: ${formData.additionalInfo || 'ไม่มี'}${brandFacts?.length ? `\n\n${brandFacts.join('\n')}` : ''}`;
 
       // แกนของคำหลัก เช่น "บริษัทรับทำเว็บไซต์" → "รับทำเว็บไซต์" ทุกคีย์เวิร์ดต้องมีแกนนี้ จะได้ไม่หลุดเรื่อง
       const core = formData.keyword.trim().replace(/^(บริษัท|โรงงาน|ห้างหุ้นส่วน)\s*/, '') || formData.keyword.trim();
@@ -654,6 +667,13 @@ export default function TopicalMap() {
   return (
     <AppLayout>
       <div className="relative z-10 flex flex-col gap-6">
+        {brandFacts?.length === 0 && (
+          <p className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#F2A93B] bg-amber-50 px-5 py-3 text-sm text-amber-900" role="status">
+            <b>โปรเจ็กต์นี้ยังไม่มีข้อมูลแบรนด์</b> ใส่ก่อนวางแผน คีย์เวิร์ดจะตรงกับสินค้า ราคา และจุดแข็งของคุณ
+            <Link to="/knowledge" className="ml-auto font-semibold underline">ไปใส่ข้อมูลแบรนด์</Link>
+          </p>
+        )}
+        {space && <ScheduleBranch branch={branch} workspaceId={space.workspaceId} campaignId={space.campaignId} onClose={() => setBranch(null)} />}
 
         {space ? (
           <ProjectBar
@@ -784,7 +804,8 @@ export default function TopicalMap() {
                   <CardContent className="p-0 bg-slate-50">
                     {mindMap ? (
                       <div className="p-4 sm:p-6">
-                        <TopicalMindMap map={mindMap} titles={titles} queued={queued} onAdd={space && !isGenerating ? sendToCampaign : undefined} />
+                        <TopicalMindMap map={mindMap} titles={titles} queued={queued} onAdd={space && !isGenerating ? sendToCampaign : undefined}
+                          onSchedule={space && !isGenerating ? (label, items) => setBranch({ label, items }) : undefined} />
                       </div>
                     ) : mindmapStep?.content ? (
                       <div className="p-6 md:p-10 w-full overflow-x-auto flex justify-center">

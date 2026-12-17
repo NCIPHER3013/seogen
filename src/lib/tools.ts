@@ -23,6 +23,7 @@ export interface AuditResult {
 }
 export const auditSite = (siteId: string) => call<AuditResult>('/audit', { siteId });
 export const summarizeBrand = (text: string) => call<{ summary: string }>('/summarize', { text });
+export const summarizeCompetitor = (text: string, ours: string) => call<{ summary: string }>('/competitor', { text, ours });
 export const writeMeta = (body: { title: string; content: string; keyword?: string }) => call<{ description: string }>('/meta', body);
 export const testWebhook = (url: string) => call<{ ok: boolean }>('/webhook-test', { url });
 export const keywordIdeas = (seed: string) => call<{ ideas: { keyword: string; intent: string }[] }>('/ideas', { seed });

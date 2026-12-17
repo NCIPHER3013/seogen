@@ -11,7 +11,7 @@ import { panel, primary, quiet, segment, segmentItem } from '@/lib/ui';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAdmin } from '@/hooks/useAdmin';
-import { fetchUserArticles, Article, deleteArticle } from '@/lib/articles';
+import { fetchArticleList, fetchArticleContents, Article, deleteArticle } from '@/lib/articles';
 import AppLayout from '@/components/AppLayout';
 import PublishDialog from '@/components/PublishDialog';
 
@@ -27,22 +27,24 @@ export default function Articles() {
   const [publishList, setPublishList] = useState<Article[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const MAX_BULK = 50; // ให้พอดีกับเพดานคำขอของ /api/wp
-  const ITEMS_PER_PAGE = 20;
+  const ITEMS_PER_PAGE = 10;
+  const [contents, setContents] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
         setUser(user);
-        loadArticles();
+        loadArticles(user.id);
       } else {
         navigate('/');
       }
     });
   }, [navigate]);
 
-  const loadArticles = async () => {
+  const loadArticles = async (userId: string) => {
     setLoading(true);
-    const dbArticles = await fetchUserArticles();
+    const dbArticles = await fetchArticleList(userId).catch((e: Error) => { setLoadError(e.message); return [] as Article[]; });
 
     // Fetch legacy articles from localStorage
     let localArticles: Article[] = [];
@@ -114,7 +116,7 @@ export default function Articles() {
   const query = searchQuery.toLowerCase();
   const filteredArticles = articles.filter(a =>
     (status === 'all' || statusOf(a) === status) &&
-    (a.title?.toLowerCase().includes(query) || a.content?.toLowerCase().includes(query)),
+    (a.title?.toLowerCase().includes(query) || a.keyword?.toLowerCase().includes(query)),
   );
   const tabs = [['all', 'ทั้งหมด'], ['completed', 'เสร็จแล้ว'], ['published', 'เผยแพร่แล้ว'], ['draft', 'ร่าง']];
 
@@ -128,6 +130,13 @@ export default function Articles() {
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
+
+  const pageIds = paginatedArticles.map(a => a.id).filter(id => contents[id] === undefined).join(',');
+  useEffect(() => {
+    // บทความเก่าในเครื่องมีเนื้อหาติดมาแล้ว และ id ไม่ใช่ UUID จึงไม่ต้องถาม DB
+    const ids = pageIds.split(',').filter(id => /^[0-9a-f-]{36}$/i.test(id));
+    if (ids.length) fetchArticleContents(ids).then(found => setContents(prev => ({ ...prev, ...found })));
+  }, [pageIds]);
 
   const select = (ids: string[], on: boolean) => setSelected(prev => {
     const next = new Set(prev);
@@ -150,6 +159,8 @@ export default function Articles() {
   const excerpt = (md = '') => md.slice(0, 3000)
     .replace(/!\[[^\]]*\]\([^)]*\)?/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/^#{1,6}\s+.*$/gm, '').replace(/[*_>`|#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 110);
+  // คำอธิบายที่เด้งให้เห็นทันทีตอนชี้หรือโฟกัสปุ่ม
+  const tip = 'relative after:pointer-events-none after:absolute after:right-0 after:bottom-full after:z-20 after:mb-1 after:hidden after:whitespace-nowrap after:rounded-md after:bg-slate-900 after:px-2 after:py-1 after:text-xs after:font-medium after:text-white after:content-[attr(data-tip)] hover:after:block focus-visible:after:block';
   const iconButton = 'flex size-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-600';
 
   if(!user) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>;
@@ -178,9 +189,11 @@ export default function Articles() {
 
         {hook && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">{hook}</p>}
 
-        <div className={`${panel} overflow-hidden`}>
+        {loadError && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{loadError}</p>}
+
+        <div className={panel}>
           {selected.size > 0 && (
-            <div className="flex flex-wrap items-center gap-3 border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm" role="status">
+            <div className="flex flex-wrap items-center gap-3 rounded-t-[inherit] border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm" role="status">
               <span className="font-semibold text-emerald-900">เลือกแล้ว {selected.size} บทความ</span>
               {selected.size >= MAX_BULK && <span className="text-xs text-amber-700">เลือกได้สูงสุด {MAX_BULK} ต่อครั้ง</span>}
               <div className="ml-auto flex gap-2">
@@ -220,16 +233,16 @@ export default function Articles() {
                         onChange={e => select([article.id], e.target.checked)} aria-label={`เลือก ${name}`} />
                       <Link to={`/article/${article.id}`} className="min-w-0 flex-1 rounded focus-visible:outline-2 focus-visible:outline-emerald-600">
                         <p className="truncate font-semibold text-slate-900">{name}</p>
-                        <p className="truncate text-xs text-slate-500">{excerpt(article.content || '') || 'ยังไม่มีเนื้อหา'}</p>
+                        <p className="truncate text-xs text-slate-500">{excerpt(contents[article.id] ?? article.content) || (contents[article.id] === undefined && article.content === undefined ? '…' : 'ยังไม่มีเนื้อหา')}</p>
                       </Link>
                       <span className={`hidden shrink-0 rounded-md px-2 py-1 text-xs font-semibold sm:inline-block ${tone}`}>{text}</span>
                       <span className="hidden w-24 shrink-0 text-right text-xs text-slate-500 md:block">
                         {new Date(article.created_at).toLocaleDateString('th-TH', { year: '2-digit', month: 'short', day: 'numeric' })}
                       </span>
                       <div className="flex shrink-0">
-                        <button className={iconButton} onClick={() => navigate(`/article/${article.id}`)} title="แก้ไข" aria-label={`แก้ไข ${name}`}><Edit3 className="size-4" /></button>
-                        <button className={iconButton} onClick={() => setPublishList([article])} title="เผยแพร่ไป WordPress" aria-label={`เผยแพร่ ${name}`}><Send className="size-4" /></button>
-                        <button className={`${iconButton} hover:!bg-red-50 hover:!text-red-600`} onClick={() => handleDelete(article.id)} title="ลบ" aria-label={`ลบ ${name}`}><Trash2 className="size-4" /></button>
+                        <button className={`${iconButton} ${tip}`} onClick={() => navigate(`/article/${article.id}`)} data-tip="เปิดแก้ไขบทความ" aria-label={`แก้ไข ${name}`}><Edit3 className="size-4" /></button>
+                        <button className={`${iconButton} ${tip}`} onClick={() => setPublishList([article])} data-tip="ส่งบทความนี้ขึ้นเว็บ WordPress" aria-label={`เผยแพร่ ${name}`}><Send className="size-4" /></button>
+                        <button className={`${iconButton} hover:!bg-red-50 hover:!text-red-600 ${tip}`} onClick={() => handleDelete(article.id)} data-tip="ลบบทความ" aria-label={`ลบ ${name}`}><Trash2 className="size-4" /></button>
                       </div>
                     </li>
                   );

@@ -574,6 +574,7 @@ export async function generateArticleWith(
     knowledgeMode?: string;
     cta?: string;
     keyTakeaways?: boolean;
+    aeo?: boolean; // เขียนให้ AI และกล่องคำตอบของ Google ดึงไปตอบได้
     conclusion?: boolean;
     faqs?: boolean;
     articleSize?: string;
@@ -605,7 +606,7 @@ Language: ${isThai ? 'Thai' : 'English'}
 Target Country: ${config.targetCountry === 'thailand' ? 'Thailand' : 'United States (Default)'}
 Tone: ${config.tone}
 Formality: ${config.formality || 'Automatic'}
-Point of View: ${config.pov === 'first' ? 'First Person (I/We)' : config.pov === 'second' ? 'Second Person (You)' : 'Third Person (He/She/It/They)'}
+Point of View: ${config.pov === 'first' ? 'First Person (I/We)' : config.pov === 'second' ? 'Second Person (You)' : config.pov === 'automatic' ? 'Whichever reads most naturally for this topic' : 'Third Person (He/She/It/They)'}
 Target Length: Approximately ${config.lengthWords} words — you MUST write at least ${Math.round(config.lengthWords * 0.85)} words. Do NOT stop early. Expand each section thoroughly.
 Target Audience: ${config.audience || 'General public'}
 ${config.copywritingFramework === 'auto' ? `Copywriting Framework: Analyze the "Title" and "Keywords" to determine the best structure for this topic. You MUST choose and apply ONE of these three frameworks:
@@ -653,6 +654,7 @@ ${config.formattingLists !== false ? '- Use lists (bulleted or numbered) where a
 STRUCTURE RULES:
 ${config.outline && config.outline.length > 0 ? `OUTLINE STRUCTURE (MUST FOLLOW EXACTLY, IN THIS ORDER; "##" = H2 main section, "###" = H3 sub-section under the previous H2):\n${config.outline.map(o => o.startsWith('### ') ? o : `## ${o}`).join('\n')}\n` : ''}
 ${config.keyTakeaways !== false ? `- Include a "${isThai ? 'สรุปประเด็นสำคัญ' : 'Key Takeaways'}" bulleted list at the beginning (after the H1 and intro).` : ''}
+${config.aeo !== false ? `- Answer-engine readiness (AEO/AIO): phrase most H2 headings as the questions people actually ask, open each of those sections with a direct 1-2 sentence answer that makes sense on its own, then explain. Name the brand, product and place explicitly instead of "we" or "it" in those answer sentences.` : ''}
 ${config.cta ? `- Add a Call-to-Action (CTA) section with an H3 pointing to this URL: ${config.cta}` : ''}
 ${config.conclusion !== false ? `- Always end with a "${isThai ? 'บทสรุป' : 'Conclusion'}" section as the last H2.` : ''}
 ${config.faqs !== false ? `- Add a "${isThai ? 'คำถามที่พบบ่อย' : 'Frequently Asked Questions'}" (FAQs) section after the conclusion.` : ''}

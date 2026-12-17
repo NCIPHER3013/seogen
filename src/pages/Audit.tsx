@@ -2,14 +2,15 @@
 import React, { useEffect, useState } from 'react';
 import Mascot from '@/components/Mascot';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, Gauge, Info, Loader2, ScanSearch, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, FileDown, Gauge, Info, Loader2, ScanSearch, XCircle } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import AuditReport from '@/components/AuditReport';
 import CountUp from '@/components/reactbits/CountUp';
 import { scoreColor } from '@/components/ScoreRing';
 import { supabase } from '@/lib/supabase';
 import { getWorkspaceId, listSites, type Site } from '@/lib/wordpress';
 import { auditSite, type AuditResult } from '@/lib/tools';
-import { panel, primary, quiet } from '@/lib/ui';
+import { field, panel, primary, quiet } from '@/lib/ui';
 
 const readable = (url: string) => { try { return decodeURI(url); } catch { return url; } };
 const LEVEL = {
@@ -27,6 +28,8 @@ export default function Audit() {
   const [result, setResult] = useState<AuditResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [agency, setAgency] = useState(() => localStorage.getItem('report_agency') || '');
+  const [client, setClient] = useState('');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
@@ -46,13 +49,24 @@ export default function Audit() {
     try { setResult(await auditSite(siteId)); } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
 
+  const site = sites?.find(s => s.id === siteId)?.url || '';
+  const savePdf = () => {
+    localStorage.setItem('report_agency', agency);
+    const title = document.title;
+    // ชื่อไฟล์ PDF ที่เบราว์เซอร์เสนอมาจากชื่อหน้า
+    document.title = `ตรวจเว็บ ${site.replace(/^https?:\/\//, '').replace(/\/$/, '')} ${new Date().toISOString().slice(0, 10)}`;
+    window.print();
+    document.title = title;
+  };
+
   if (!user) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin" /></div>;
 
   const counts = (level: 'error' | 'warn' | 'info') => result?.summary.filter(s => s.level === level).reduce((n, s) => n + s.pages.length, 0) || 0;
 
   return (
     <AppLayout user={user}>
-      <div className="space-y-6">
+      {result && <AuditReport result={result} site={site} agency={agency} client={client} />}
+      <div className="space-y-6 print:hidden">
         <section className="relative overflow-hidden rounded-3xl bg-[#0C2A1E] p-5 text-white sm:p-8">
           <Mascot pose="dash" className="absolute right-4 top-2 hidden h-24 md:block" />
           <h1 className="text-3xl font-bold tracking-tight">ตรวจสุขภาพเว็บ</h1>
@@ -86,6 +100,16 @@ export default function Audit() {
 
         {result && (
           <>
+            <section className={`${panel} flex flex-wrap items-end gap-3 p-4`} aria-label="ส่งรายงานให้ลูกค้า">
+              <label className="min-w-48 flex-1 text-sm font-semibold text-slate-700">ชื่อบริษัทของคุณ
+                <input className={`${field} mt-1 font-normal`} value={agency} maxLength={80} onChange={e => setAgency(e.target.value)} placeholder="แสดงที่หัวรายงาน" />
+              </label>
+              <label className="min-w-48 flex-1 text-sm font-semibold text-slate-700">ชื่อลูกค้า
+                <input className={`${field} mt-1 font-normal`} value={client} maxLength={80} onChange={e => setClient(e.target.value)} placeholder="ไม่บังคับ" />
+              </label>
+              <button type="button" className={primary} onClick={savePdf}><FileDown className="size-4" /> บันทึกรายงาน PDF</button>
+              <p className="w-full text-xs text-slate-500">ในหน้าต่างพิมพ์ เลือกปลายทางเป็น "บันทึกเป็น PDF"</p>
+            </section>
             <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
               <section className={`${panel} p-6`} aria-label="คะแนน SEO">
                 <div className="relative mx-auto max-w-xs">

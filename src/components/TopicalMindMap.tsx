@@ -6,6 +6,7 @@ import { assignTitles, type MindBranch, type MindMapData } from '@/lib/mindmap';
 import { itemKey, type PlanItem } from '@/lib/topicalCampaign';
 
 interface Props {
+  onSchedule?: (label: string, items: PlanItem[]) => void; // ตั้งเวลาเขียนทั้งกิ่ง
   map: MindMapData;
   titles: PlanItem[]; // ชื่อบทความจากแผน
   queued: Set<string>;
@@ -83,7 +84,7 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
-export default function TopicalMindMap({ map, titles, queued, onAdd }: Props) {
+export default function TopicalMindMap({ map, titles, queued, onAdd, onSchedule }: Props) {
   const [open, setOpen] = useState<string | null>(null); // คำที่เปิดดูชื่อบทความ ('' = หัวข้ออื่น)
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -233,13 +234,23 @@ export default function TopicalMindMap({ map, titles, queued, onAdd }: Props) {
 
   const groupButton = (label: string, leaves: string[]) => {
     const left = leaves.filter(k => !isQueued(k));
-    if (!onAdd || left.length === 0) return null;
+    if (!onAdd) return null;
     const id = `group:${label}`;
+    // มีชื่อบทความในแผนก็ใช้ชื่อนั้น ไม่มีก็ใช้คีย์เวิร์ด
+    const plan = leaves.flatMap(k => byLeaf.get(k) || [{ keyword: k, title: '' }]);
     return (
-      <button type="button" onClick={() => add(id, left.map(keyword => ({ keyword, title: '' })))} disabled={busy !== ''}
+      <span className="inline-flex flex-wrap gap-x-3">
+      {onSchedule && plan.length > 0 && (
+        <button type="button" onClick={() => onSchedule(label, plan)}
+          className="text-xs font-medium underline underline-offset-2 opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-current">
+          ตั้งเวลา
+        </button>
+      )}
+      {left.length > 0 && <button type="button" onClick={() => add(id, left.map(keyword => ({ keyword, title: '' })))} disabled={busy !== ''}
         className="text-xs font-medium underline underline-offset-2 opacity-80 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-current disabled:opacity-40">
         {busy === id ? 'กำลังเพิ่ม…' : `เพิ่มทั้งกลุ่ม (${left.length})`}
-      </button>
+      </button>}
+      </span>
     );
   };
 
