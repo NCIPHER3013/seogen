@@ -1,186 +1,285 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Sparkles, ArrowRight, Check } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Check, Plus, Search } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import Waves from '../components/Waves';
-import TiltCard from '../components/TiltCard';
-import { SpotlightCard, Reveal, Magnet, StarBorder, ShinyText, BorderBeam } from '../components/ReactBitsKit';
+import Mascot, { type MascotPose } from '../components/Mascot';
+import ShapeGrid from '../components/reactbits/ShapeGrid';
+import BorderGlow from '../components/reactbits/BorderGlow';
 
 /**
- * หน้าแรก: ขาวตัดเขียว แบนราบ ไม่มีแสงเรือง/กระจก/ไล่สี
- * แนวคิดเดียวที่ใช้ซ้ำทั้งหน้า = "ลายมือบรรณาธิการ" — ไฮไลต์เขียวและโน้ตข้างกระดาษ
+ * หน้าแรก: ขาวตัดเขียวตามธีมเว็บ เส้นหนาและเงาแข็งแบบสติกเกอร์ให้เข้ากับลายเส้นมาสคอต
+ * พื้นตารางและการ์ดขอบเรืองมาจาก React Bits (ShapeGrid, BorderGlow)
+ * จุดจำหนึ่งเดียว = ช่องค้นหาที่น้องเกาะอยู่ พิมพ์คีย์เวิร์ดแล้วเห็นหน้าตาบทความทันที
  */
-const INK = 'text-[#10231B]';
-const btnPrimary = 'inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-[#0B8A62] px-6 text-base font-semibold text-white hover:bg-[#097552] transition-colors';
-const btnGhost = 'inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-[#10231B]/20 px-6 text-base font-semibold text-[#10231B] hover:bg-[#10231B]/5 transition-colors';
+const display = "font-['Mitr','Noto_Sans_Thai',sans-serif]";
+const sticker = 'rounded-3xl border-2 border-[#10231B] bg-white shadow-[6px_6px_0_0_#BFEBD7]';
+const button = 'inline-flex h-12 items-center justify-center rounded-full border-2 border-[#10231B] px-6 font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0B8A62]';
+const green = `${button} bg-[#0B8A62] text-white shadow-[3px_3px_0_0_#10231B]`;
+const wrap = 'mx-auto max-w-6xl px-5';
+const heading = `${display} text-3xl font-semibold leading-snug sm:text-4xl`;
 
-const Mark = ({ children }: { children: React.ReactNode }) => (
-  <mark className="rb-mark text-inherit rounded-[3px] px-1 -mx-1 [box-decoration-break:clone]">{children}</mark>
-);
+const EXAMPLES = ['รองเท้าวิ่งมือใหม่', 'คาเฟ่ใกล้ฉัน', 'ยิงเลเซอร์โลโก้'];
 
-const steps = [
+const STEPS: { pose: MascotPose; title: string; text: string; lift: string; tone: string }[] = [
+  { pose: 'think', title: 'บอกคำที่อยากให้คนค้นเจอ', text: 'ใส่คำเดียวหรือวางหลายคำพร้อมกัน เลือกภาษาและน้ำเสียงของแบรนด์', lift: 'lg:min-h-[13rem]', tone: 'bg-white' },
+  { pose: 'checklist', title: 'ดูโครงหัวข้อก่อนเขียน', text: 'ระบบเสนอหัวข้อให้ คุณเพิ่ม ลบ หรือสลับลำดับได้ตามใจ', lift: 'lg:min-h-[17rem]', tone: 'bg-[#F4FBF7]' },
+  { pose: 'rocket', title: 'ตรวจแล้วส่งขึ้นเว็บ', text: 'กดเผยแพร่ไป WordPress ตั้งเวลาล่วงหน้า หรือดาวน์โหลดเป็นไฟล์ Word', lift: 'lg:min-h-[21rem]', tone: 'bg-[#E6F4EE]' },
+];
+
+const bar = 'h-2.5 rounded-full bg-[#DCEFE6]';
+const chip = 'rounded-full bg-[#E6F4EE] px-3 py-1 text-xs font-medium text-[#0B6B4C]';
+
+const FEATURES: { pose: MascotPose; title: string; text: string; span: string; art: React.ReactNode }[] = [
   {
-    t: 'ใส่คีย์เวิร์ด',
-    d: 'พิมพ์ทีละคำหรือวางทีเดียวหลายคำ แล้วเลือกภาษากับน้ำเสียงของแบรนด์',
-    ui: (
-      <div className="space-y-2">
-        {['รองเท้าวิ่งมือใหม่', 'วิธีเลือกขนาดรองเท้า', 'รองเท้าวิ่งกับรองเท้าเดินต่างกันอย่างไร'].map(k => (
-          <div key={k} className="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-            <span>{k}</span><span className="text-xs text-slate-400">ไทย</span>
-          </div>
-        ))}
+    pose: 'laptop', title: 'เขียนบทความพร้อมภาพ', text: 'ได้หัวข้อ เนื้อหา ภาพประกอบ และ meta description ในรอบเดียว', span: 'lg:col-span-4',
+    art: (
+      <div className="space-y-2.5">
+        <div className="h-4 w-3/4 rounded-full bg-[#10231B]" />
+        <div className={`${bar} w-full`} /><div className={`${bar} w-11/12`} />
+        <div className="h-16 rounded-2xl bg-gradient-to-br from-[#E6F4EE] to-[#BFEBD7]" />
+        <div className={`${bar} w-5/6`} />
       </div>
     ),
   },
   {
-    t: 'ปรับโครงหัวข้อ',
-    d: 'ระบบเสนอโครงหัวข้อ H2 และ H3 ให้ คุณเพิ่ม ลบ หรือสลับลำดับได้ก่อนเริ่มเขียน',
-    ui: (
-      <ul className="text-sm space-y-1.5">
-        <li className="font-semibold">รองเท้าวิ่งมือใหม่ควรดูอะไรบ้าง</li>
-        <li className="pl-5 text-slate-600">ขนาดและความพอดีของเท้า</li>
-        <li className="pl-5 text-slate-600">น้ำหนักและการรองรับแรงกระแทก</li>
-        <li className="font-semibold">งบประมาณที่เหมาะสม</li>
+    pose: 'search', title: 'หาคีย์เวิร์ดและวางแผนหัวข้อ', text: 'แตกคำหลักเป็นแผนเนื้อหา รู้ว่าควรเขียนเรื่องไหนก่อน', span: 'lg:col-span-2',
+    art: (
+      <div className="flex flex-col items-center gap-2">
+        <span className="rounded-full bg-[#0B8A62] px-4 py-1.5 text-sm font-semibold text-white">กาแฟ</span>
+        <span className="h-4 w-px bg-[#0B8A62]" />
+        <div className="flex flex-wrap justify-center gap-2">{['คั่วเข้ม', 'ดริปเอง', 'เลือกเมล็ด', 'เก็บยังไง'].map(k => <span key={k} className={chip}>{k}</span>)}</div>
+      </div>
+    ),
+  },
+  {
+    pose: 'gear', title: 'ลงบทความตามตาราง', text: 'ตั้ง Autoblog ไว้ บทความจะทยอยเขียนและขึ้นเว็บตามวันที่กำหนด', span: 'lg:col-span-2',
+    art: (
+      <ul className="space-y-2 text-sm">
+        {[['จันทร์', true], ['พุธ', true], ['ศุกร์', false]].map(([day, done]) => (
+          <li key={String(day)} className="flex items-center gap-2 rounded-xl border border-[#DCEFE6] bg-white px-3 py-2">
+            <span className={`flex size-5 items-center justify-center rounded-full ${done ? 'bg-[#0B8A62] text-white' : 'border-2 border-dashed border-[#0B8A62]'}`}>{done && <Check className="size-3" />}</span>
+            <span className="font-medium">{day}</span><span className="ml-auto text-xs text-slate-500">{done ? 'ขึ้นเว็บแล้ว' : 'รอเวลา'}</span>
+          </li>
+        ))}
       </ul>
     ),
   },
   {
-    t: 'ตรวจ แก้ไข ส่งออก',
-    d: 'อ่านบทความพร้อมภาพ แก้ในตัวแก้ไข แล้วส่งออกเป็นไฟล์ Word ได้ทันที',
-    ui: (
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="rounded-md bg-[#E6F4EE] px-3 py-2 font-medium text-[#0B6B4C]">บทความ-รองเท้าวิ่ง.docx</span>
-        <span className="text-slate-400">พร้อมดาวน์โหลด</span>
+    pose: 'dash', title: 'ตรวจเว็บพร้อมคะแนน', text: 'บอกว่าหน้าไหนมีปัญหา และควรแก้เรื่องอะไรก่อน', span: 'lg:col-span-2',
+    art: (
+      <svg viewBox="0 0 120 70" className="mx-auto w-44" aria-hidden>
+        <path d="M10 62a50 50 0 0 1 100 0" fill="none" stroke="#DCEFE6" strokeWidth="11" strokeLinecap="round" />
+        <path d="M10 62a50 50 0 0 1 84-37" fill="none" stroke="#0B8A62" strokeWidth="11" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    pose: 'tools', title: 'เชื่อมลิงก์ภายในเว็บ', text: 'บทความใหม่พาคนอ่านไปหาบทความเก่าที่เกี่ยวข้อง', span: 'lg:col-span-2',
+    art: (
+      <div className="space-y-2.5">
+        <div className={`${bar} w-full`} />
+        <div className="flex items-center gap-2"><div className={`${bar} w-1/4`} /><span className="text-sm font-semibold text-[#0B8A62] underline">อ่านต่อเรื่องนี้</span></div>
+        <div className={`${bar} w-4/5`} />
+      </div>
+    ),
+  },
+  {
+    pose: 'report', title: 'สรุปผลเป็นรายงาน', text: 'รวมผลงานของเดือนไว้ในหน้าเดียว พร้อมส่งให้ทีมหรือลูกค้า', span: 'sm:col-span-2 lg:col-span-6',
+    art: (
+      <div className="flex h-24 items-end gap-2" aria-hidden>
+        {[28, 40, 36, 52, 48, 66, 60, 78, 74, 90, 86, 100].map((h, i) => <span key={i} style={{ height: `${h}%` }} className="flex-1 rounded-t-lg bg-[#0B8A62]/80" />)}
       </div>
     ),
   },
 ];
 
+const FAQ = [
+  ['ต้องแก้โค้ดในเว็บ WordPress ไหม', 'ไม่ต้อง ติดตั้งปลั๊กอินเชื่อมต่อแล้วกดอนุญาตครั้งเดียว'],
+  ['รับประกันว่าติดหน้าแรก Google ไหม', 'ไม่รับประกัน อันดับขึ้นกับคู่แข่ง ตัวเว็บ และเวลา ระบบช่วยให้คุณเขียนได้สม่ำเสมอและครบตามหลัก SEO'],
+  ['เขียนภาษาอะไรได้บ้าง', 'ภาษาไทยและภาษาอังกฤษ เลือกแยกตามโปรเจ็กต์ได้'],
+  ['ไม่ได้ใช้ WordPress ใช้ได้ไหม', 'ได้ ดาวน์โหลดเป็นไฟล์ Word หรือส่งต่อไประบบอื่นผ่าน Webhook'],
+];
+
 export default function LandingPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const navigate = useNavigate();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }: any) => setIsLoggedIn(!!session));
   }, []);
 
   const ctaTo = isLoggedIn ? '/dashboard' : '/login';
+  const ctaText = isLoggedIn ? 'ไปที่แดชบอร์ด' : 'เริ่มใช้งานฟรี';
+  const kw = keyword.trim() || EXAMPLES[0];
 
   return (
-    <div className={`min-h-screen bg-white ${INK} font-sans selection:bg-[#BFEBD7]`}>
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="size-8 rounded-lg bg-[#0B8A62] text-white flex items-center justify-center"><Sparkles className="size-4" /></span>
-            <span className="font-heading font-bold text-lg tracking-tight">CipherTheSeo</span>
+    <div className="min-h-screen overflow-x-clip bg-white font-sans text-[#10231B] selection:bg-[#BFEBD7]">
+      <header className="sticky top-0 z-40 border-b-2 border-[#10231B] bg-white">
+        <div className={`${wrap} flex h-16 items-center justify-between gap-3`}>
+          <Link to="/" className="flex items-center gap-2">
+            <Mascot pose="face" className="size-10" />
+            <span className={`${display} text-lg font-semibold`}>CipherTheSeo</span>
           </Link>
-          <nav className="flex items-center gap-1">
-            {isLoggedIn ? (
-              <Link to="/dashboard" className="inline-flex h-10 items-center rounded-lg bg-[#0B8A62] px-4 text-sm font-semibold text-white hover:bg-[#097552]">ไปที่แดชบอร์ด</Link>
-            ) : (
-              <>
-                <Link to="/login" className="inline-flex h-10 items-center px-4 text-sm font-medium text-slate-600 hover:text-[#10231B]">เข้าสู่ระบบ</Link>
-                <Link to="/login" className="inline-flex h-10 items-center rounded-lg bg-[#0B8A62] px-4 text-sm font-semibold text-white hover:bg-[#097552]">เริ่มใช้งานฟรี</Link>
-              </>
-            )}
+          <nav className="flex items-center gap-2 text-sm">
+            {!isLoggedIn && <Link to="/login" className="hidden px-3 py-2 font-medium sm:block">เข้าสู่ระบบ</Link>}
+            <Link to={ctaTo} className={`${green} !h-10 !px-4`}>{ctaText}</Link>
           </nav>
         </div>
       </header>
 
       <main>
-        {/* Hero: ชิดซ้าย + กระดาษบทความที่มีโน้ตบรรณาธิการ */}
-        <div className="relative overflow-hidden">
-        <div className="absolute inset-0 pointer-events-none [mask-image:linear-gradient(to_bottom,black_55%,transparent)]" aria-hidden>
-          <Waves rotation={90} lineColor="#cfe6da" accentColor="#0B8A62" backgroundColor="#ffffff" spacing={20} amplitude={40} speed={0.4} mouseInteraction mouseRadius={160} clickRipple={false} dpr={1} />
-        </div>
-        <section className="relative max-w-6xl mx-auto px-5 pt-16 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-[1fr_1.05fr] gap-14 items-center pointer-events-none [&_a]:pointer-events-auto">
-          <div>
-            <h1 className="font-heading text-[2.5rem] sm:text-5xl lg:text-[3rem] font-bold leading-[1.18] tracking-tight">
-              <Reveal as="span" className="block">เขียนบทความ SEO</Reveal>
-              <Reveal as="span" delay={0.12} className="block">ให้<Mark>ติดหน้าแรก Google</Mark></Reveal>
-              <Reveal as="span" delay={0.24} className="block whitespace-nowrap">โดยไม่ต้องเริ่มจากหน้าว่าง</Reveal>
+        <section className="relative border-b border-[#DCEFE6] bg-white">
+          <div className="absolute inset-0" aria-hidden>
+            <ShapeGrid direction="diagonal" speed={0.25} cellSize={44} lineColor="#DDEEE6" hoverColor="#0B8A62" fillOpacity={0.12} radius={1.6} glow={0.2} fade={0.6} />
+          </div>
+
+          <div className={`${wrap} relative pb-16 pt-12 text-center lg:pt-16`}>
+            <h1 className={`${display} text-[1.85rem] font-semibold leading-[1.3] sm:text-6xl sm:leading-[1.25]`}>
+              ใส่คำค้นหนึ่งคำ<br />ได้บทความพร้อมขึ้นเว็บ
             </h1>
-            <p className="mt-6 text-lg text-slate-600 max-w-[34rem] leading-relaxed">
-              ใส่คีย์เวิร์ดแล้วระบบร่างบทความพร้อมภาพประกอบให้ทั้งชุด คุณแค่อ่าน แก้ และส่งออกเป็น Word
+            <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-[#4B6357]">
+              ให้น้องช่วยหาหัวข้อ เขียน ใส่ภาพ และลงเว็บให้ คุณมีหน้าที่อ่านแล้วกดเผยแพร่
             </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Magnet><StarBorder color="#34d399"><Link to={ctaTo} className={btnPrimary}><ShinyText>{isLoggedIn ? 'ไปที่แดชบอร์ด' : 'ลองสร้างบทความแรก'}</ShinyText> <ArrowRight className="size-5" /></Link></StarBorder></Magnet>
-              {!isLoggedIn && <Link to="/login" className={btnGhost}>เข้าสู่ระบบ</Link>}
-            </div>
-          </div>
 
-          <div className="relative">
-            <TiltCard as="article" max={4} className="relative rounded-xl border border-slate-300 bg-white p-7 sm:p-9 shadow-[10px_10px_0_0_#BFEBD7] max-w-[34rem] lg:ml-auto"><BorderBeam />
-              <p className="text-xs font-medium text-[#0B6B4C]">คีย์เวิร์ด: รองเท้าวิ่งมือใหม่</p>
-              <h2 className="mt-2 font-heading text-2xl sm:text-[1.7rem] font-bold leading-snug">วิธีเลือกซื้อ<Mark>รองเท้าวิ่งมือใหม่</Mark> ให้เหมาะกับเท้าและงบของคุณ</h2>
-              <p className="mt-4 text-[15px] leading-7 text-slate-600">
-                การเริ่มวิ่งครั้งแรกไม่จำเป็นต้องใช้รองเท้าราคาแพง แต่ต้องพอดีกับเท้า ก่อนซื้อควรดูสามอย่าง คือขนาด น้ำหนัก และพื้นรองเท้า
-              </p>
-              <div className="mt-5 h-24 rounded-lg bg-[#E6F4EE] border border-[#BFEBD7] flex items-center justify-center text-xs text-[#0B6B4C]">ภาพประกอบที่ระบบสร้างให้</div>
-              <p className="mt-5 text-[15px] leading-7 text-slate-600">เริ่มจากวัดเท้าตอนบ่าย เพราะเท้าจะขยายหลังเดินมาทั้งวัน</p>
-            </TiltCard>
-            {/* โน้ตข้างกระดาษ */}
-            <div className="hidden sm:block absolute -left-6 -bottom-7 w-44 rb-float rounded-lg border border-[#0B8A62] bg-white p-3 text-xs leading-5 shadow-sm">
-              <p className="font-semibold text-[#0B6B4C] flex items-center gap-1.5"><Check className="size-3.5" /> คีย์เวิร์ดอยู่ในหัวข้อ</p>
-              <p className="text-slate-500 mt-0.5">ปรากฏใน H1 และย่อหน้าแรก</p>
+            <div className="mx-auto mt-6 max-w-2xl">
+              <Mascot pose="peekhead" className="relative z-10 mx-auto -mb-3 w-40 sm:w-48" />
+              <form
+                onSubmit={e => { e.preventDefault(); navigate(ctaTo); }}
+                className="flex items-center gap-2 rounded-full border-2 border-[#10231B] bg-white p-2 pl-5 shadow-[6px_6px_0_0_#0B8A62]"
+              >
+                <Search className="size-5 shrink-0 text-[#5F766B]" aria-hidden />
+                <input
+                  value={keyword}
+                  onChange={e => setKeyword(e.target.value)}
+                  maxLength={60}
+                  aria-label="ลองพิมพ์คีย์เวิร์ดของคุณ"
+                  placeholder="ลองพิมพ์คีย์เวิร์ดของคุณ"
+                  className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400 sm:text-lg"
+                />
+                <button type="submit" className={`${green} !h-11 shrink-0 !px-4 !shadow-none sm:!px-6`}>เริ่มเขียน</button>
+              </form>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {EXAMPLES.map(k => (
+                  <button key={k} type="button" onClick={() => setKeyword(k)} aria-pressed={kw === k}
+                    className="rounded-full border-2 border-[#10231B] bg-white px-4 py-1.5 text-sm font-medium aria-pressed:bg-[#0B8A62] aria-pressed:text-white">
+                    {k}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="hidden sm:block absolute -right-3 -top-6 w-44 rb-float [animation-delay:-2.5s] rounded-lg border border-[#0B8A62] bg-white p-3 text-xs leading-5 shadow-sm">
-              <p className="font-semibold text-[#0B6B4C] flex items-center gap-1.5"><Check className="size-3.5" /> มีภาพประกอบ</p>
-              <p className="text-slate-500 mt-0.5">สร้างให้อัตโนมัติ ตามหัวข้อ</p>
+
+            <div className="relative mx-auto mt-10 max-w-2xl">
+              <Mascot pose="hero" className="absolute -left-52 bottom-[-4rem] hidden w-48 lg:block" />
+              <Mascot pose="cheer" className="absolute -right-56 bottom-[-4rem] hidden w-56 lg:block" />
+              <div className={`${sticker} p-5 text-left sm:p-7`} aria-live="polite">
+                <p className="text-xs text-[#5F766B]">ตัวอย่างหน้าตาผลค้นหาของบทความที่จะได้</p>
+                <p className="mt-2 text-sm text-[#0B6B4C]">yourshop.com › บทความ</p>
+                <p className="mt-1 break-words text-xl font-semibold leading-snug text-[#0B6B4C] sm:text-2xl">{kw}: เลือกอย่างไรให้คุ้ม ฉบับเข้าใจง่าย</p>
+                <p className="mt-2 break-words leading-relaxed text-[#4B6357]">รวมสิ่งที่ควรรู้เกี่ยวกับ{kw} ก่อนตัดสินใจ พร้อมวิธีเปรียบเทียบและคำถามที่พบบ่อย</p>
+                <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t-2 border-dashed border-[#BFEBD7] pt-4 text-sm font-medium">
+                  {['คีย์เวิร์ดอยู่ในหัวข้อ', 'มี meta description', 'มีภาพประกอบ'].map(t => (
+                    <li key={t} className="flex items-center gap-1.5"><Check className="size-4 text-[#0B8A62]" />{t}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </section>
-        </div>
 
-        {/* ขั้นตอน: เป็นลำดับจริง */}
-        <section className="bg-[#F4F9F6] border-y border-slate-200">
-          <div className="max-w-6xl mx-auto px-5 py-20 lg:py-24">
-            <Reveal><h2 className="font-heading text-3xl sm:text-4xl font-bold tracking-tight max-w-xl leading-tight">จากคีย์เวิร์ดเป็นบทความ ใน <Mark>สามขั้นตอน</Mark></h2></Reveal>
-            <ol className="mt-12 divide-y divide-slate-200 border-t border-slate-200">
-              {steps.map((s, n) => (
-                <Reveal as="li" key={s.t} delay={n * 0.08} className="grid md:grid-cols-[3rem_1fr_1fr] gap-x-8 gap-y-4 py-8 items-start">
-                  <span className="font-heading text-3xl font-bold text-[#0B8A62] leading-none">{n + 1}</span>
-                  <div>
-                    <h3 className="font-heading text-xl font-semibold">{s.t}</h3>
-                    <p className="mt-2 text-slate-600 leading-relaxed max-w-md">{s.d}</p>
-                  </div>
-                  <SpotlightCard glow="rgb(11 138 98 / 0.10)" className="rounded-lg border border-slate-200 bg-white p-4">{s.ui}</SpotlightCard>
-                </Reveal>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* สิ่งที่ได้ */}
-        <section className="max-w-6xl mx-auto px-5 py-20 lg:py-24 grid lg:grid-cols-[1fr_1.2fr] gap-12">
-          <h2 className="font-heading text-3xl sm:text-4xl font-bold tracking-tight leading-tight">สิ่งที่คุณได้ทุกครั้งที่สร้างแคมเปญ</h2>
-          <ul className="grid sm:grid-cols-2 gap-x-10 gap-y-6">
-            {[
-              ['บทความครบชุด', 'หลายคีย์เวิร์ดในแคมเปญเดียว ระบบทยอยเขียนให้'],
-              ['ภาพประกอบ', 'สร้างตามหัวข้อ เก็บไว้ ไม่หายเมื่อเปิดใหม่'],
-              ['ตัวแก้ไขพร้อมเช็ก SEO', 'ดูว่าคีย์เวิร์ดอยู่ในหัวข้อและเนื้อหาหรือยัง'],
-              ['ส่งออก Word', 'หัวข้อและภาพจัดมาให้ พร้อมส่งต่อให้ลูกค้า'],
-            ].map(([t, d]) => (
-              <Reveal as="li" key={t} className="flex gap-3">
-                <Check className="size-5 mt-1 shrink-0 text-[#0B8A62]" />
-                <div><p className="font-semibold">{t}</p><p className="text-slate-600 mt-1 leading-relaxed">{d}</p></div>
-              </Reveal>
+        <section className={`${wrap} py-20`}>
+          <h2 className={heading}>สามขั้น จากคำค้นถึงหน้าเว็บ</h2>
+          <ol className="mt-6 grid gap-x-6 gap-y-4 lg:grid-cols-3 lg:items-end">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex flex-col items-center">
+                <Mascot pose={s.pose} className="relative z-10 -mb-4 h-40" />
+                <div className={`${sticker} ${s.tone} ${s.lift} w-full p-6 pt-8`}>
+                  <span className={`${display} flex size-9 items-center justify-center rounded-full border-2 border-[#10231B] bg-[#0B8A62] font-semibold text-white`}>{i + 1}</span>
+                  <h3 className={`${display} mt-3 text-xl font-semibold`}>{s.title}</h3>
+                  <p className="mt-2 leading-relaxed text-[#4B6357]">{s.text}</p>
+                </div>
+              </li>
             ))}
-          </ul>
+          </ol>
         </section>
 
-        {/* CTA */}
-        <section className="bg-[#0B8A62] text-white">
-          <div className="max-w-6xl mx-auto px-5 py-16 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-            <div>
-              <h2 className="font-heading text-3xl font-bold tracking-tight">{isLoggedIn ? 'กลับไปสร้างบทความต่อ' : 'เริ่มจากบทความแรกของคุณ'}</h2>
-              <p className="mt-2 text-white/80 text-lg">{isLoggedIn ? 'ระบบพร้อมใช้งานแล้ว' : 'สมัครฟรี ใช้เวลาไม่ถึงหนึ่งนาที'}</p>
+        <section className="border-y border-[#DCEFE6] bg-[#F4FBF7]">
+          <div className={`${wrap} py-20`}>
+            <h2 className={heading}>งาน SEO ที่น้องรับไปทำ</h2>
+            <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-6">
+              {FEATURES.map(f => (
+                <li key={f.title} className={`${f.span} grid`}>
+                  <BorderGlow backgroundColor="#ffffff" glowColor="158 85 38" colors={['#0B8A62', '#34d399', '#a7f3d0']} borderRadius={28} glowRadius={28} fillOpacity={0.25} className="h-full">
+                    <div className="flex h-full flex-col gap-5 p-6">
+                      <div className="flex-1 content-center">{f.art}</div>
+                      <div className="flex items-end gap-3">
+                        <div className="min-w-0 flex-1">
+                          <h3 className={`${display} text-lg font-semibold`}>{f.title}</h3>
+                          <p className="mt-1.5 leading-relaxed text-[#4B6357]">{f.text}</p>
+                        </div>
+                        <Mascot pose={f.pose} className="size-24 shrink-0" />
+                      </div>
+                    </div>
+                  </BorderGlow>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className={`${wrap} py-20`}>
+          <h2 className={`${heading} text-center`}>เช้าวันจันทร์ของคุณจะเป็นแบบไหน</h2>
+          <div className="mt-10 grid gap-6 md:grid-cols-2">
+            {([
+              { pose: 'stuck', title: 'ทำเองทุกอย่าง', tone: 'bg-white', items: ['นั่งคิดว่าสัปดาห์นี้จะเขียนเรื่องอะไร', 'เขียนเอง หารูปเอง จัดหัวข้อเอง', 'คัดลอกไปวางในเว็บทีละบทความ'] },
+              { pose: 'calm', title: 'ให้น้องช่วย', tone: 'bg-[#E6F4EE]', items: ['มีแผนหัวข้อรออยู่แล้ว', 'อ่านร่างพร้อมภาพ แก้เฉพาะจุดที่อยากแก้', 'บทความขึ้นเว็บตามเวลาที่ตั้งไว้'] },
+            ] as const).map(c => (
+              <div key={c.title} className={`${sticker} ${c.tone} p-7`}>
+                <Mascot pose={c.pose} className="mx-auto h-40" />
+                <h3 className={`${display} mt-4 text-xl font-semibold`}>{c.title}</h3>
+                <ul className="mt-3 space-y-2 leading-relaxed">
+                  {c.items.map(t => <li key={t} className="border-t border-[#10231B]/15 pt-2">{t}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className={`${wrap} grid gap-10 pb-20 lg:grid-cols-[1fr_1.6fr]`}>
+          <div>
+            <h2 className={heading}>ถามก่อนเริ่ม</h2>
+            <Mascot pose="signboard" className="mt-6 hidden w-52 lg:block" />
+          </div>
+          <div className="space-y-3">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="group rounded-2xl border-2 border-[#10231B] bg-white open:bg-[#E6F4EE]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold [&::-webkit-details-marker]:hidden">
+                  {q}<Plus className="size-5 shrink-0 transition-transform group-open:rotate-45" />
+                </summary>
+                <p className="px-5 pb-5 leading-relaxed text-[#4B6357]">{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="border-t-2 border-[#10231B] bg-[#0B8A62] text-white">
+          <div className={`${wrap} flex flex-col items-center gap-6 py-14 text-center md:flex-row md:text-left`}>
+            <Mascot pose="trophy" className="h-44" />
+            <div className="flex-1">
+              <h2 className={heading}>เริ่มจากบทความแรกของคุณ</h2>
+              <p className="mt-2 text-lg">มีคีย์เวิร์ดอยู่ในใจคำเดียวก็เริ่มได้</p>
             </div>
-            <Magnet className="self-start md:self-auto"><StarBorder color="#ffffff"><Link to={ctaTo} className="inline-flex h-12 items-center justify-center gap-2 rounded-[0.6rem] bg-white px-7 text-base font-semibold text-[#0B6B4C] hover:bg-[#E6F4EE] transition-colors">
-              <span className="rb-shiny [--shine-base:#0B6B4C] [--shine-hi:#34d399]">{isLoggedIn ? 'ไปที่แดชบอร์ด' : 'สมัครสมาชิกฟรี'}</span> <ArrowRight className="size-5" />
-            </Link></StarBorder></Magnet>
+            <Link to={ctaTo} className={`${button} bg-white text-[#0B6B4C] shadow-[3px_3px_0_0_#0C2A1E]`}>{ctaText}</Link>
           </div>
         </section>
       </main>
+
+      <footer className="border-t-2 border-[#10231B]">
+        <div className={`${wrap} flex items-center justify-between gap-4 py-6 text-sm text-[#5F766B]`}>
+          <span>CipherTheSeo</span>
+          <Mascot pose="run" className="h-16" />
+        </div>
+      </footer>
     </div>
   );
 }

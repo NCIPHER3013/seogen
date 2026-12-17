@@ -1,3 +1,4 @@
+import { writeMeta } from './tools';
 import { supabase } from './supabase';
 
 export type ArticleStatus = 'Draft' | 'Generating' | 'Completed' | 'Published';
@@ -104,6 +105,12 @@ export async function saveArticle(title: string, content: string, status: Articl
       .insert([payload])
       .select()
       .single();
+
+    if (data?.id && content?.trim()) {
+      writeMeta({ title, content, keyword })
+        .then(({ description }) => supabase.from('articles').update({ meta_description: description }).eq('id', data.id))
+        .catch(e => console.warn('[Meta]', e?.message));
+    }
       
     if (error) {
       console.error('Error inserting article:', error);
@@ -128,4 +135,9 @@ export async function deleteArticle(id: string): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+export async function saveMetaDescription(id: string, description: string) {
+  const { error } = await supabase.from('articles').update({ meta_description: description }).eq('id', id);
+  if (error) throw new Error(error.message);
 }

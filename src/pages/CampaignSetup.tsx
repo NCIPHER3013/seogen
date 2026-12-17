@@ -1358,7 +1358,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
 
   return (
     <AppLayout user={user}>
-      <div className="flex-1 w-full overflow-hidden min-h-[calc(100vh-4rem)]">
+      <div className="flex-1 w-full overflow-hidden min-h-[calc(100vh-8rem)]">
         
         {/* Main Content Area */}
         <main className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 lg:p-10 relative z-10 h-full hide-scrollbar">

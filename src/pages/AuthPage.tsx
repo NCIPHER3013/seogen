@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
+import Mascot from '@/components/Mascot';
 import { apiFetch } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
-import { Sparkles, Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -103,7 +104,7 @@ export default function AuthPage() {
           <Waves rotation={90} lineColor="#3aa583" accentColor="#ffffff" backgroundColor="#0B8A62" spacing={20} amplitude={36} speed={0.4} mouseInteraction mouseRadius={180} clickRipple={false} dpr={1} />
         </div>
         <div className="relative flex items-center gap-3">
-          <span className="size-10 rounded-lg bg-white text-[#0B8A62] flex items-center justify-center"><Sparkles className="size-5" /></span>
+          <Mascot pose="face" className="size-12 rounded-xl bg-white p-1" />
           <span className="font-heading text-2xl font-bold tracking-tight">CipherTheSeo</span>
         </div>
         <div className="relative max-w-md">
@@ -114,6 +115,7 @@ export default function AuthPage() {
             ))}
           </ul>
         </div>
+        <Mascot pose="hero" className="absolute bottom-6 right-6 h-56 xl:h-72" />
         <p className="relative text-sm text-white/70">ข้อมูลบัญชีของคุณถูกเก็บอย่างปลอดภัย</p>
       </div>
 
@@ -129,7 +131,7 @@ export default function AuthPage() {
           <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10">
             
             <div className="flex lg:hidden items-center justify-center gap-3 font-heading font-bold text-2xl mb-8">
-              <span className="size-10 rounded-lg bg-[#0B8A62] text-white flex items-center justify-center"><Sparkles className="size-5" /></span>
+              <Mascot pose="face" className="size-12 rounded-xl bg-white p-1" />
               <span className="text-slate-800">CipherThe<span className="text-emerald-500 font-light">Seo</span></span>
             </div>
             

@@ -7,6 +7,9 @@ import CampaignPage from './pages/CampaignPage';
 import Sites from './pages/Sites';
 import Autoblog from './pages/Autoblog';
 import Knowledge from './pages/Knowledge';
+import Audit from './pages/Audit';
+import Keywords from './pages/Keywords';
+import Report from './pages/Report';
 import ArticleEditor from './pages/ArticleEditor';
 import AdminPanel from './pages/AdminPanel';
 import Articles from './pages/Articles';
@@ -33,6 +36,9 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/sites" element={<Sites />} />
         <Route path="/autoblog" element={<Autoblog />} />
         <Route path="/knowledge" element={<Knowledge />} />
+        <Route path="/audit" element={<Audit />} />
+        <Route path="/keywords" element={<Keywords />} />
+        <Route path="/report" element={<Report />} />
         <Route path="/topical-map" element={<TopicalMap />} />
         
         {/* Placeholder for missing routes */}

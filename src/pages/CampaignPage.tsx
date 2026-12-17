@@ -1,12 +1,13 @@
 // เตรียมข้อมูลโปรเจ็กต์จากฐานข้อมูลก่อนเปิดหน้าแคมเปญ และมีตัวสลับโปรเจ็กต์
 import React, { useCallback, useEffect, useState } from 'react';
+import Mascot from '@/components/Mascot';
 import { CloudOff, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import AppLayout from '@/components/AppLayout';
 import CampaignSetup from './CampaignSetup';
 import ProjectBar from '@/components/ProjectBar';
 import {
-  activeProjectKey, createProject, listProjects, loadWorkspace, pullCampaign, renameProject, scopeFor,
+  activeProjectKey, createProject, listProjects, loadWorkspace, pullCampaign, updateProject, scopeFor,
   type CampaignContext, type Project,
 } from '@/lib/campaignSync';
 
@@ -88,19 +89,19 @@ export default function CampaignPage() {
       context={context}
       projectBar={(busy, syncFailed) => (
         <ProjectBar
+          mascot="checklist"
           projects={projects}
           activeId={context.campaignId}
           busy={busy}
           syncFailed={syncFailed}
           onSelect={id => open(id)}
-          onCreate={async name => {
-            const project = await createProject(context.workspaceId, name);
+          onCreate={async (name, settings) => {
+            const project = await createProject(context.workspaceId, name, settings);
             await open(project.id);
           }}
-          onRename={async name => {
-            await renameProject(context.campaignId, name);
-            const updated = await listProjects(context.workspaceId);
-            setState({ status: 'ready', context, projects: updated });
+          onUpdate={async (name, settings) => {
+            await updateProject(context.campaignId, name, settings);
+            await open(context.campaignId);
           }}
         />
       )}

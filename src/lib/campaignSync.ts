@@ -26,6 +26,8 @@ export interface Project {
   id: string;
   name: string;
   is_default: boolean;
+  /** การตั้งค่าของโปรเจ็กต์ รวมข้อมูลธุรกิจที่ใช้เติมฟอร์มให้ */
+  settings?: Record<string, any>;
 }
 
 export interface CampaignContext {
@@ -212,19 +214,29 @@ export async function loadWorkspace(): Promise<{ workspaceId: string; projects: 
 
 export async function listProjects(workspaceId: string): Promise<Project[]> {
   const { data, error } = await supabase.from('campaigns')
-    .select('id, name, is_default').eq('workspace_id', workspaceId).order('created_at');
+    .select('id, name, is_default, settings').eq('workspace_id', workspaceId).order('created_at');
   if (error) throw error;
   return data || [];
 }
 
-export async function createProject(workspaceId: string, name: string): Promise<Project> {
+export async function createProject(workspaceId: string, name: string, settings: Record<string, any> = {}): Promise<Project> {
   const { data, error } = await supabase.from('campaigns')
-    .insert({ workspace_id: workspaceId, name }).select('id, name, is_default').single();
+    .insert({ workspace_id: workspaceId, name, settings }).select('id, name, is_default, settings').single();
   if (error) throw error;
   return data;
 }
 
 export async function renameProject(id: string, name: string) {
   const { error } = await supabase.from('campaigns').update({ name }).eq('id', id);
+  if (error) throw error;
+}
+
+/** แก้ชื่อและการตั้งค่า โดยไม่ทับช่องอื่นที่หน้าแคมเปญเก็บไว้ */
+export async function updateProject(id: string, name: string, settings: Record<string, any>) {
+  const current = await supabase.from('campaigns').select('settings').eq('id', id).single();
+  if (current.error) throw current.error;
+  const { error } = await supabase.from('campaigns')
+    .update({ name, settings: { ...(current.data?.settings || {}), ...settings }, updated_at: new Date().toISOString() })
+    .eq('id', id);
   if (error) throw error;
 }

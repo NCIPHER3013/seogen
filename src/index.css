@@ -408,3 +408,10 @@
   .rb-beam,.rb-star-g,.rb-shiny,.rb-float { animation: none; }
   .rb-mark { animation: none; background-size: 100% 100%; }
 }
+
+/* ภาพประจำหน้า: เส้นวิ่งของการเชื่อมต่อ และลำแสงสแกนหน้าเว็บ */
+@keyframes flow-dash { to { stroke-dashoffset: -28; } }
+@keyframes scan-sweep { 0% { top: 0; } 50% { top: calc(100% - 3px); } 100% { top: 0; } }
+.flow-line { stroke-dasharray: 6 8; animation: flow-dash 1.1s linear infinite; }
+.scan-beam { animation: scan-sweep 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .flow-line, .scan-beam { animation: none; } }

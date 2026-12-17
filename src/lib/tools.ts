@@ -14,6 +14,21 @@ async function call<T>(path: string, body: unknown): Promise<T> {
 export const addInternalLinks = (siteId: string, markdown: string, keyword: string) =>
   call<{ markdown: string; added: { anchor: string; url: string }[]; indexed: number }>('/link', { siteId, markdown, keyword });
 export const reindexSite = (siteId: string) => call<{ pages: number }>('/reindex', { siteId });
+export interface AuditResult {
+  score: number; onPage: number; technical: number; responseMs: number; htmlKb: number;
+  checks: { label: string; ok: boolean; detail: string }[];
+  summary: { title: string; level: 'error' | 'warn' | 'info'; fix: string; pages: string[] }[];
+  pages: { url: string; title: string; issues: string[]; score: number }[];
+  skippedPages: number; checkedLinks: number; skippedLinks: number;
+}
+export const auditSite = (siteId: string) => call<AuditResult>('/audit', { siteId });
+export const summarizeBrand = (text: string) => call<{ summary: string }>('/summarize', { text });
+export const writeMeta = (body: { title: string; content: string; keyword?: string }) => call<{ description: string }>('/meta', body);
+export const testWebhook = (url: string) => call<{ ok: boolean }>('/webhook-test', { url });
+export const keywordIdeas = (seed: string) => call<{ ideas: { keyword: string; intent: string }[] }>('/ideas', { seed });
+export interface Mention { question: string; answer: string; mentioned: boolean }
+export const checkMentions = (brand: string, questions: string[]) => call<{ results: Mention[] }>('/mentions', { brand, questions });
+export const sendWebhook = (articleId: string, url: string) => call<{ ok: boolean }>('/webhook', { articleId, url });
 export const rewriteText = (body: { text: string; action: string; instruction?: string; keyword?: string }) =>
   call<{ text: string }>('/rewrite', body);
 export const socialCaptions = (body: { title: string; content: string; url?: string }) =>

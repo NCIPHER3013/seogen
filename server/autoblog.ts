@@ -33,12 +33,22 @@ export function dueSlot(schedule: Schedule, now: number): number | null {
   return null;
 }
 
+// Bing News ห่อลิงก์ข่าวไว้ในลิงก์ของตัวเอง ต้องแกะออก ไม่งั้นดึงเนื้อหาต้นทางไม่ได้
+const unwrap = (link: string) => {
+  try {
+    const url = new URL(link);
+    return (/(^|\.)bing\.com$/.test(url.hostname) && url.pathname === '/news/apiclick.aspx' && url.searchParams.get('url')) || link;
+  } catch {
+    return link;
+  }
+};
+
 export function parseFeed(xml: string): { title: string; link: string }[] {
   const clean = (value = '') => htmlToText(value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
     .replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
   return (xml.match(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi) || []).map(item => ({
     title: clean(item.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]).slice(0, 200),
-    link: clean(item.match(/<link[^>]*href="([^"]+)"/i)?.[1] || item.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1]),
+    link: unwrap(clean(item.match(/<link[^>]*href="([^"]+)"/i)?.[1] || item.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1])),
   })).filter(i => i.title && /^https?:\/\//i.test(i.link));
 }
 
@@ -70,6 +80,7 @@ export interface AutoblogDeps {
   publish: (userId: string, body: Record<string, unknown>) => Promise<{ url: string; status: string }>;
   generate?: typeof generateArticleWith;
   addLinks?: (userId: string, siteId: string, markdown: string, keyword: string) => Promise<string>;
+  writeMeta?: (input: { title: string; content: string; keyword?: string }) => Promise<string>;
   fetcher?: typeof fetch;
 }
 
@@ -77,7 +88,7 @@ class Refuse extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
-export function createAutoblog({ db, makeEnv, publish, addLinks, generate = generateArticleWith, fetcher }: AutoblogDeps) {
+export function createAutoblog({ db, makeEnv, publish, addLinks, writeMeta, generate = generateArticleWith, fetcher }: AutoblogDeps) {
   const must = <T extends { data: any; error: any }>(result: T) => {
     if (result.error) throw new Error(result.error.message);
     return result.data;
@@ -173,7 +184,10 @@ export function createAutoblog({ db, makeEnv, publish, addLinks, generate = gene
             .catch(e => { console.warn('[Autoblog] links skipped:', e?.message); return content; });
         }
         const heading = content.match(/^#\s+(.+)$/m)?.[1].replace(/\*/g, '').trim();
+        // ไม่ได้ meta ไม่ทำให้บทความเสีย ตอนเผยแพร่จะใช้ย่อหน้าแรกแทน
+        const meta = writeMeta ? await writeMeta({ title: job.title || heading || job.keyword, content, keyword: job.keyword }).catch(() => '') : '';
         const saved = must(await db.from('articles').insert({
+          ...(meta && { meta_description: meta }),
           user_id: job.user_id, workspace_id: job.workspace_id, campaign_id: job.campaign_id,
           title: job.title || heading || job.keyword, content, status: 'Completed',
           keyword: job.keyword, language: config.language, config_snapshot: config,

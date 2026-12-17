@@ -2,21 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { apiFetch } from '@/lib/api';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  ArrowLeft, Save, Share2, Eye, Download, Search,
-  Settings, Image as ImageIcon, Layout, AlignLeft,
-  ChevronDown, Type, List, Link as LinkIcon, ExternalLink,
-  ChevronRight, Sparkles, Send, Globe, History, DownloadCloud,
-  CheckCircle2, Pencil, Trash2, MoreVertical, Columns, Plus, Copy,
-  ChevronUp
-, Check } from 'lucide-react';
+  ArrowLeft, Save, Eye, Download, Image as ImageIcon, ChevronDown, ChevronUp, Type, List, ListOrdered, Bold, Italic, Quote,
+  Link as LinkIcon, Sparkles, Send, CheckCircle2, AlertCircle, Pencil, Copy, Check,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -26,7 +18,10 @@ import localforage from 'localforage';
 import { marked } from 'marked';
 import TurndownService from 'turndown';
 import { supabase } from '@/lib/supabase';
-import { fetchArticleById, saveArticle } from '@/lib/articles';
+import { fetchArticleById, saveArticle, saveMetaDescription } from '@/lib/articles';
+import ScoreRing from '@/components/ScoreRing';
+import { seoChecks, seoScore, type Check as SeoCheck } from '@/lib/seoScore';
+import { writeMeta } from '@/lib/tools';
 import { exportArticleToWord } from '@/lib/exportWord';
 import PublishDialog from '@/components/PublishDialog';
 import ArticleTools from '@/components/ArticleTools';
@@ -416,7 +411,6 @@ const WysiwygEditor = ({ content, onChange }: WysiwygEditorProps) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const isUpdatingRef = useRef<boolean>(false);
   const lastContentRef = useRef<string>('');
-  const [isFocused, setIsFocused] = useState(false);
   
   // Custom dialog states
   const [linkModalOpen, setLinkModalOpen] = useState(false);
@@ -425,24 +419,6 @@ const WysiwygEditor = ({ content, onChange }: WysiwygEditorProps) => {
   const [aiPrompt, setAiPrompt] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [savedRange, setSavedRange] = useState<Range | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [toolbarPos, setToolbarPos] = useState<{top: number, left: number} | null>(null);
-
-  const updateToolbarPos = () => {
-    const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0 && containerRef.current) {
-      const range = selection.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      const containerRect = containerRef.current.getBoundingClientRect();
-      
-      if (rect.top === 0 && rect.left === 0) return;
-
-      setToolbarPos({
-        top: rect.top - containerRect.top - 50,
-        left: rect.left - containerRect.left + (rect.width / 2)
-      });
-    }
-  };
 
   // Save selection before opening modal
   const saveSelection = () => {
@@ -567,151 +543,41 @@ const WysiwygEditor = ({ content, onChange }: WysiwygEditorProps) => {
     setImageModalOpen(false);
   };
 
+  const tools: ([string, React.ReactNode, () => void] | null)[] = [
+    ['หัวข้อใหญ่ (H2)', 'H2', () => formatBlock('<h2>')],
+    ['หัวข้อย่อย (H3)', 'H3', () => formatBlock('<h3>')],
+    ['ย่อหน้าปกติ', <Type className="size-4" />, () => formatBlock('<p>')],
+    null,
+    ['ตัวหนา', <Bold className="size-4" />, () => executeCommand('bold')],
+    ['ตัวเอียง', <Italic className="size-4" />, () => executeCommand('italic')],
+    null,
+    ['รายการแบบจุด', <List className="size-4" />, () => executeCommand('insertUnorderedList')],
+    ['รายการแบบตัวเลข', <ListOrdered className="size-4" />, () => executeCommand('insertOrderedList')],
+    ['อ้างอิง', <Quote className="size-4" />, () => formatBlock('<blockquote>')],
+    null,
+    ['ใส่ลิงก์', <LinkIcon className="size-4" />, handleLink],
+    ['แทรกรูป', <ImageIcon className="size-4" />, handleImage],
+  ];
+
   return (
-    <div 
-      ref={containerRef}
-      className="relative pt-2"
-      onMouseUp={updateToolbarPos}
-      onKeyUp={updateToolbarPos}
-      onFocus={() => setIsFocused(true)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-          setIsFocused(false);
-        }
-      }}
-    >
-      {/* Absolute zero-height container for the floating toolbar */}
-      <div 
-        className="absolute z-50 overflow-visible flex justify-center items-start w-full pointer-events-none transition-all duration-200 ease-out"
-        style={{
-          top: toolbarPos ? toolbarPos.top : 0,
-          left: toolbarPos ? toolbarPos.left : '50%',
-          transform: 'translateX(-50%)'
-        }}
-      >
-        <div className={`flex flex-wrap items-center gap-1 bg-white/95 border border-slate-200/80 p-1.5 rounded-2xl shadow-xl w-fit overflow-x-auto no-scrollbar transition-all duration-200 ${
-          isFocused && toolbarPos ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none'
-        }`}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => formatBlock('<h2>')}
-          className="h-8 px-2.5 hover:bg-slate-50 text-slate-700 font-bold text-xs"
-        >
-          H2
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => formatBlock('<h3>')}
-          className="h-8 px-2.5 hover:bg-slate-50 text-slate-700 font-bold text-xs"
-        >
-          H3
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => formatBlock('<p>')}
-          className="h-8 px-2 text-slate-700 hover:bg-slate-50"
-          title="ย่อหน้าปกติ"
-        >
-          <Type className="w-3.5 h-3.5" />
-        </Button>
-
-        <Separator orientation="vertical" className="h-4 w-[1px] bg-slate-200 mx-1" />
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => executeCommand('bold')}
-          className="h-8 px-2.5 hover:bg-slate-50 text-slate-700 font-extrabold text-xs"
-        >
-          B
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => executeCommand('italic')}
-          className="h-8 px-2.5 hover:bg-slate-50 text-slate-700 italic text-xs"
-        >
-          I
-        </Button>
-
-        <Separator orientation="vertical" className="h-4 w-[1px] bg-slate-200 mx-1" />
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => executeCommand('insertUnorderedList')}
-          className="h-8 px-2 hover:bg-slate-50 text-slate-700"
-          title="รายการแบบสัญลักษณ์"
-        >
-          <List className="w-4 h-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => executeCommand('insertOrderedList')}
-          className="h-8 px-2 hover:bg-slate-50 text-slate-700 font-bold text-[10px]"
-          title="รายการแบบตัวเลข"
-        >
-          1.
-        </Button>
-
-        <Separator orientation="vertical" className="h-4 w-[1px] bg-slate-200 mx-1" />
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleLink}
-          className="h-8 px-2 hover:bg-slate-50 text-slate-700"
-          title="ลิงก์"
-        >
-          <LinkIcon className="w-3.5 h-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleImage}
-          className="h-8 px-2 hover:bg-slate-50 text-slate-700"
-          title="รูปภาพ"
-        >
-          <ImageIcon className="w-3.5 h-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => formatBlock('<blockquote>')}
-          className="h-8 px-2 hover:bg-slate-50 text-slate-700 italic font-serif text-sm"
-          title="อ้างอิง"
-        >
-          ""
-        </Button>
-      </div>
+    <div>
+      {/* แถบจัดรูปแบบติดด้านบนตลอด */}
+      <div className="sticky -top-3 z-20 sm:-top-6 -mx-6 mb-4 flex flex-wrap items-center gap-0.5 border-y border-slate-100 bg-white px-6 py-2 sm:-mx-12 sm:px-12" role="toolbar" aria-label="จัดรูปแบบข้อความ">
+        {tools.map((tool, i) => tool === null
+          ? <span key={i} className="mx-1.5 h-5 w-px bg-slate-200" />
+          : <button key={i} type="button" title={tool[0]} aria-label={tool[0]} onMouseDown={e => e.preventDefault()} onClick={tool[2]}
+              className="flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-sm font-bold text-slate-600 hover:bg-emerald-50 hover:text-emerald-800">{tool[1]}</button>)}
       </div>
 
-      {/* Editor Main Content Area */}
-      <div className="border border-slate-100/80 rounded-2xl p-6 bg-white hover:bg-white/90 transition-colors focus-within:ring-2 focus-within:ring-emerald-500/50 focus-within:border-emerald-400 shadow-sm mt-4">
-        <div
-          ref={editorRef}
-          contentEditable
-          onInput={handleInput}
-          onBlur={handleInput}
-          className="w-full min-h-[500px] outline-none pb-32 focus:outline-none select-text markdown-body empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 before:pointer-events-none font-sans font-normal text-[15px] text-slate-700 subpixel-antialiased [&_p]:font-normal [&_p]:text-slate-700 [&_p]:text-[15px] [&_p]:leading-[1.7] [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:text-lg [&_li]:font-normal [&_li]:text-slate-700 [&_li]:text-[15px] [&_strong]:font-semibold [&_strong]:text-slate-900"
-          data-placeholder="เขียนบทความของคุณตรงนี้..."
-          style={{ wordBreak: 'break-word' }}
-        />
-      </div>
+      <div
+        ref={editorRef}
+        contentEditable
+        onInput={handleInput}
+        onBlur={handleInput}
+        className="markdown-body min-h-[500px] w-full select-text pb-32 font-sans text-base font-normal text-slate-700 outline-none empty:before:pointer-events-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)] [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-slate-900 [&_li]:text-base [&_p]:text-base [&_p]:leading-[1.85] [&_strong]:font-semibold [&_strong]:text-slate-900"
+        data-placeholder="เขียนบทความของคุณตรงนี้..."
+        style={{ wordBreak: 'break-word' }}
+      />
 
       {/* Link Modal */}
       <Dialog open={linkModalOpen} onOpenChange={setLinkModalOpen}>
@@ -823,7 +689,7 @@ export default function ArticleEditor() {
       } catch {}
     })();
   }, []);
-  const [activeTab, setActiveTab] = useState('details');
+  const [activeTab, setActiveTab] = useState('seo');
   const [isEditing, setIsEditing] = useState<boolean>(true);
   const [isCopying, setIsCopying] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
@@ -839,6 +705,7 @@ export default function ArticleEditor() {
   const [featuredImageAiPrompt, setFeaturedImageAiPrompt] = useState('');
   const [isProcessingFeaturedImage, setIsProcessingFeaturedImage] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState<boolean>(false);
+  const [writingMeta, setWritingMeta] = useState(false);
 
 
   const outlineParts = (article?.content || '').split(/(?=^#{2,3}\s)/m);
@@ -1237,6 +1104,7 @@ export default function ArticleEditor() {
       }
       const saved = await saveArticle(currentArticle.title, contentToSave, 'Completed', currentArticle.id);
       if (!saved) throw new Error('save returned nothing');
+      if (typeof currentArticle.meta_description === 'string') await saveMetaDescription(saved.id, currentArticle.meta_description);
       setShowSaveToast(true);
       setTimeout(() => setShowSaveToast(false), 3000);
     } catch (e) {
@@ -1251,6 +1119,7 @@ export default function ArticleEditor() {
     const cover = current.cover_image ? `![Cover Image](${current.cover_image})\n\n` : '';
     const saved = await saveArticle(current.title, cover + (current.content || ''), 'Completed', current.id);
     if (!saved) throw new Error('บันทึกบทความไม่สำเร็จ จึงยังไม่ได้เผยแพร่');
+    if (typeof current.meta_description === 'string') await saveMetaDescription(saved.id, current.meta_description);
   };
 
   const handleExportWord = async () => {
@@ -1297,345 +1166,175 @@ ${article.content || ''}`;
     }
   };
 
+  const meta = String(article.meta_description || '');
+  const checks: SeoCheck[] = [
+    ...seoChecks(article.title || '', article.content || '', article.keyword || '', [], !!article.cover_image)
+      .filter(c => c.label !== 'มีลิงก์ภายในเว็บ'),
+    { label: 'มีคำอธิบายใต้ชื่อยาวพอดี', ok: meta.length >= 100 && meta.length <= 170, hint: `ตอนนี้ ${meta.length} ตัว ควรอยู่ที่ 100–170` },
+  ];
+  const score = seoScore(checks);
+  const characters = String(article.content || '').replace(/!\[[^\]]*\]\([^)]*\)|[#*_>|`\s-]/g, '').length;
+  const slug = String(article.keyword || article.title || '').trim().replace(/\s+/g, '-').slice(0, 40);
+
+  const askMeta = async () => {
+    setWritingMeta(true);
+    try {
+      const { description } = await writeMeta({ title: article.title, content: article.content, keyword: article.keyword });
+      handleUpdateField('meta_description', description);
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setWritingMeta(false);
+    }
+  };
+
+  const bar = 'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors disabled:opacity-50';
+  const card = 'rounded-xl border border-slate-200 bg-white p-4';
+  const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-emerald-600';
+
   return (
-    <div className="h-screen w-full bg-slate-50 flex flex-col font-sans overflow-hidden relative selection:bg-emerald-500/30 selection:text-emerald-900 text-slate-800">
-      {/* Immersive Animated Background (Light Mode Smoky Aurora) */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-[20%] -left-[10%] w-[70%] h-[70%] rounded-[100%] bg-emerald-400/20 blur-[120px] mix-blend-multiply animate-pulse-slow opacity-80" style={{ transform: 'rotate(-15deg)' }}></div>
-        <div className="absolute top-[40%] -right-[10%] w-[60%] h-[80%] rounded-[100%] bg-teal-400/20 blur-[140px] mix-blend-multiply animate-pulse-slow opacity-70" style={{ animationDelay: '2s', transform: 'rotate(25deg)' }}></div>
-        <div className="absolute -bottom-[20%] left-[20%] w-[50%] h-[60%] rounded-[100%] bg-cyan-400/15 blur-[130px] mix-blend-multiply animate-pulse-slow opacity-60" style={{ animationDelay: '4s' }}></div>
-        
-        {/* Subtle noise texture */}
-        <div className="absolute inset-0 opacity-[0.015] mix-blend-multiply pointer-events-none" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.65%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E")' }}></div>
-      </div>
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#EEF2F0] font-sans text-slate-800">
+      <header className="flex shrink-0 flex-wrap items-center gap-2 bg-[#0C2A1E] px-3 py-2 text-white sm:px-4">
+        <button type="button" onClick={() => navigate(-1)} className={`${bar} !px-2 hover:bg-white/10`} aria-label="ย้อนกลับ"><ArrowLeft className="size-5" /></button>
+        <div className="min-w-0 flex-1 basis-40">
+          <Link to="/articles" className="block text-xs text-emerald-200/80 hover:text-white">บทความ</Link>
+          <p className="truncate text-sm font-semibold">{article.title || 'ยังไม่มีชื่อ'}</p>
+        </div>
+        <div className="flex rounded-lg bg-white/10 p-0.5">
+          {([[true, 'เขียน', Pencil], [false, 'ดูตัวอย่าง', Eye]] as const).map(([value, text, Icon]) => (
+            <button key={text} type="button" onClick={() => setIsEditing(value)} aria-pressed={isEditing === value}
+              className={`${bar} !h-8 ${isEditing === value ? 'bg-white text-[#0C2A1E]' : 'text-emerald-50 hover:bg-white/10'}`}><Icon className="size-4" /> {text}</button>
+          ))}
+        </div>
+        <button type="button" onClick={() => setToolsOpen(true)} className={`${bar} bg-white/10 hover:bg-white/20`}><Sparkles className="size-4" /> เครื่องมือ AI</button>
+        <button type="button" onClick={handleSave} className={`${bar} bg-white/10 hover:bg-white/20`}><Save className="size-4" /> บันทึก</button>
+        <button type="button" onClick={() => setPublishOpen(true)} className={`${bar} bg-emerald-400 text-[#06231A] hover:bg-emerald-300`}><Send className="size-4" /> เผยแพร่</button>
+        <ArticleTools open={toolsOpen} onClose={() => setToolsOpen(false)} article={article} onApply={content => handleUpdateField('content', content)} />
+        <PublishDialog articles={publishOpen ? [{ id: article.id, title: article.title }] : []} onClose={() => setPublishOpen(false)} beforePublish={saveBeforePublish} />
+      </header>
 
-      {/* Floating Header */}
-      <div className="px-6 sm:px-8 pt-6 pb-2 z-50">
-        <header className="h-20 plate rounded-3xl px-6 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="w-12 h-12 bg-slate-100/50 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 hover:shadow-md rounded-2xl transition-all shadow-sm border border-slate-200/50">
-              <ArrowLeft className="w-6 h-6" />
-            </Button>
-            <div className="flex items-center gap-4">
-              <div className="bg-emerald-600 p-3 rounded-2xl  text-white flex items-center justify-center relative overflow-hidden group">
-                <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
-                <Sparkles className="w-6 h-6 relative z-10" />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        {/* โครงบทความ */}
+        <nav className="hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white p-3 xl:flex" aria-label="โครงบทความ">
+          <p className="px-2 pb-2 text-sm font-bold text-slate-900">โครงบทความ</p>
+          <p className="px-2 pb-3 text-xs text-slate-500">ลากเพื่อสลับลำดับ</p>
+          <div className="space-y-0.5" onDragLeave={handleDragLeave}>
+            {outlineSections.map((sec, idx) => (
+              <div key={idx} draggable onDragStart={e => handleDragStart(e, idx)} onDragOver={e => handleDragOver(e, idx)} onDrop={e => handleDrop(e, idx)} onDragEnd={handleDragEnd}
+                className={`group relative flex cursor-grab items-center rounded-lg border-y-2 border-transparent px-2 py-1.5 text-[13px] hover:bg-emerald-50 ${draggedIndex === idx ? 'opacity-30' : ''} ${dragOverInfo?.index === idx ? (dragOverInfo.position === 'top' ? '!border-t-emerald-500' : '!border-b-emerald-500') : ''}`}>
+                <span className={`truncate ${sec.level === 3 ? 'pl-4 text-slate-500' : 'font-semibold text-slate-700'}`} title={sec.title}>{sec.title}</span>
+                <span className="absolute right-1 hidden rounded-md border border-slate-200 bg-white group-focus-within:flex group-hover:flex">
+                  <button type="button" aria-label="เลื่อนขึ้น" onClick={() => moveSection(idx, 'up')} disabled={idx === 0} className="p-1 disabled:opacity-30"><ChevronUp className="size-3.5" /></button>
+                  <button type="button" aria-label="เลื่อนลง" onClick={() => moveSection(idx, 'down')} disabled={idx === outlineSections.length - 1} className="p-1 disabled:opacity-30"><ChevronDown className="size-3.5" /></button>
+                </span>
               </div>
-              <div className="hidden sm:block">
-                <h1 className="font-heading text-xl font-bold text-slate-900 tracking-tight leading-none mb-1">ตัวแก้ไขบทความ</h1>
-                <div className="flex items-center gap-2">
-                  <Link to="/articles" className="text-sm font-semibold text-slate-500 hover:text-emerald-600 transition-colors">บทความ</Link>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="text-sm font-bold text-slate-700 truncate max-w-[150px]">{article?.title || 'ยังไม่มีชื่อ'}</span>
-                </div>
-              </div>
-            </div>
+            ))}
+            {outlineSections.length === 0 && <p className="px-2 text-xs text-slate-400">ยังไม่มีหัวข้อ ใช้ปุ่ม H2 หรือ H3</p>}
           </div>
+        </nav>
 
-          <div className="flex items-center gap-4">
-            <Button onClick={handleSave} className="h-12 px-8 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl  font-bold transition-all flex items-center gap-2 border border-emerald-400 hover:scale-105">
-              <Save className="w-4 h-4" /> <span className="hidden sm:inline">บันทึก</span>
-            </Button>
-            <Button onClick={() => setToolsOpen(true)} variant="outline" className="h-12 px-5 rounded-2xl font-bold flex items-center gap-2 bg-white" aria-label="เครื่องมือ AI">
-              <Sparkles className="w-4 h-4 text-emerald-600" /> <span className="hidden sm:inline">เครื่องมือ AI</span>
-            </Button>
-            <ArticleTools open={toolsOpen} onClose={() => setToolsOpen(false)} article={article} onApply={content => handleUpdateField('content', content)} />
-            <Button onClick={() => setPublishOpen(true)} variant="outline" className="h-12 px-6 rounded-2xl font-bold flex items-center gap-2 border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50">
-              <Send className="w-4 h-4" /> <span className="hidden sm:inline">เผยแพร่</span>
-            </Button>
-            <PublishDialog articles={publishOpen ? [{ id: article.id, title: article.title }] : []} onClose={() => setPublishOpen(false)} beforePublish={saveBeforePublish} />
-            <Button variant="ghost" className="w-12 h-12 bg-white/5 hover:bg-white/10 rounded-2xl p-0 flex items-center justify-center text-slate-400 hover:text-white shadow-sm border border-white/5 transition-all">
-              <Settings className="w-5 h-5" />
-            </Button>
-          </div>
-        </header>
-      </div>
-
-      <div className="flex-1 flex overflow-hidden p-4 sm:p-6 pt-2 gap-6 z-10">
-        {/* Left Sidebar (Mini-explorer) */}
-        <aside className="w-[260px] plate rounded-3xl hidden xl:flex flex-col shrink-0 overflow-hidden">
-          <div className="p-5 space-y-6">
-            <nav className="space-y-2">
-              <Link to="/dashboard" className="flex items-center gap-4 px-4 py-3 rounded-2xl text-slate-500 hover:bg-slate-100 hover:shadow-sm hover:text-emerald-600 transition-all font-bold text-sm border border-transparent group">
-                <Layout className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                <span className="hidden md:inline">ภาพรวม</span>
-              </Link>
-              <div className="pt-6">
-                <p className="px-4 text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-4 hidden md:block">โครงหัวข้อของบทความ</p>
-                <Link to="/articles" className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-emerald-50 shadow-sm border border-emerald-100 text-emerald-600 transition-all font-bold text-sm mb-4 group relative overflow-hidden">
-                  <div className="absolute inset-0 bg-emerald-100/50 translate-x-[-100%] group-hover:translate-x-0 transition-transform duration-300"></div>
-                  <AlignLeft className="w-5 h-5 relative z-10" />
-                  <span className="hidden md:inline relative z-10">บทความทั้งหมด</span>
-                </Link>
-                <div className="md:pl-6 space-y-2 mt-4 hidden md:block h-[calc(100vh-360px)] overflow-y-auto hide-scrollbar relative">
-                  <div className="absolute left-[13px] top-6 bottom-10 w-px bg-slate-200"></div>
-                  <div className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 relative bg-white rounded-xl shadow-sm border border-slate-200/50">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 absolute left-[-8px] ring-4 ring-slate-50 " />
-                    <span className="truncate font-bold text-slate-900 tracking-tight">{article?.title || 'โครงหัวข้อ'}</span>
-                  </div>
-                  <div className="pl-3 pr-1 space-y-1 mt-3 pb-10" onDragLeave={handleDragLeave}>
-                    {outlineSections.map((sec, idx) => (
-                      <div key={idx} className="relative">
-                        {dragOverInfo?.index === idx && dragOverInfo.position === 'top' && (
-                          <div className="h-0.5 bg-emerald-400 rounded-full w-full absolute top-0 z-10" />
-                        )}
-                        <div 
-                          draggable={true}
-                          onDragStart={(e) => handleDragStart(e, idx)}
-                          onDragOver={(e) => handleDragOver(e, idx)}
-                          onDrop={(e) => handleDrop(e, idx)}
-                          onDragEnd={handleDragEnd}
-                          className={`group flex items-center justify-between px-3 py-2.5 rounded-xl transition-all cursor-grab active:cursor-grabbing hover:bg-slate-100/80 hover:shadow-sm border border-transparent hover:border-slate-200/50 relative ${draggedIndex === idx ? 'opacity-30' : ''}`}
-                        >
-                          <div className={`absolute left-[-13px] top-1/2 -translate-y-1/2 w-2 h-2 rounded-full border-2 border-slate-50 ${sec.level === 3 ? 'bg-slate-300' : 'bg-slate-400'}`}></div>
-                          <span className={`text-[13px] truncate font-bold ${sec.level === 3 ? 'pl-4 text-slate-400' : 'text-slate-700'}`} title={sec.title}>
-                            {sec.title}
-                          </span>
-                          <div className="hidden group-hover:flex items-center gap-1 shrink-0 ml-1 bg-white rounded-lg shadow-sm border border-slate-200 p-0.5 absolute right-1">
-                            <button onClick={() => moveSection(idx, 'up')} disabled={idx === 0} className="text-slate-500 hover:text-emerald-600 disabled:opacity-30 p-1 rounded hover:bg-slate-50 transition-colors">
-                              <ChevronUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button onClick={() => moveSection(idx, 'down')} disabled={idx === outlineSections.length - 1} className="text-slate-500 hover:text-emerald-600 disabled:opacity-30 p-1 rounded hover:bg-slate-50 transition-colors">
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        {dragOverInfo?.index === idx && dragOverInfo.position === 'bottom' && (
-                          <div className="h-0.5 bg-emerald-400 rounded-full w-full absolute bottom-0 z-10" />
-                        )}
-                      </div>
-                    ))}
-                    {outlineSections.length === 0 && (
-                      <div className="px-4 py-8 text-center bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-                        <p className="text-[12px] font-bold text-slate-400">ยังไม่มีหัวข้อ (ใช้ปุ่ม H2/H3 ในแถบเครื่องมือ)</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
+        {/* หน้ากระดาษ */}
+        <main className="min-w-0 shrink-0 p-3 sm:p-6 lg:flex-1 lg:shrink lg:overflow-y-auto">
+          <article className="mx-auto max-w-[880px] rounded-2xl bg-white px-6 pb-6 pt-8 shadow-sm sm:px-12">
+            {isEditing ? (
+              <textarea ref={titleTextareaRef} rows={1} value={article.title || ''} onChange={e => handleUpdateField('title', e.target.value)}
+                aria-label="ชื่อบทความ" placeholder="ชื่อบทความ"
+                className="mb-2 w-full resize-none overflow-hidden rounded-lg bg-transparent text-3xl font-bold leading-snug text-slate-900 outline-none placeholder:text-slate-300 focus:bg-emerald-50/50" />
+            ) : (
+              <h1 className="mb-2 text-3xl font-bold leading-snug text-slate-900">{article.title || 'ยังไม่มีชื่อ'}</h1>
+            )}
+            <p className="mb-5 text-xs text-slate-500">
+              {new Date(Number(article.date) || article.created_at || article.date || Date.now()).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })} · {characters.toLocaleString()} ตัวอักษร
+            </p>
+            {isEditing ? (
+              <WysiwygEditor content={article.content || ''} onChange={markdown => handleUpdateField('content', markdown)} />
+            ) : (
+              <div className="markdown-body max-w-none pb-16 text-base leading-relaxed text-slate-700">
+                <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} rehypePlugins={[rehypeRaw]} components={{ img: MarkdownImage }}>
+                  {article.content || ''}
+                </ReactMarkdown>
               </div>
-            </nav>
-          </div>
-        </aside>
-
-        {/* Main Editor Component */}
-        <main className="flex-1 min-w-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden plate rounded-3xl relative">
-          {/* Editor Body */}
-          <div className="flex-1 min-w-0 lg:overflow-y-auto px-5 py-8 sm:px-10 xl:px-14 flex flex-col hide-scrollbar relative z-10 shrink-0 lg:shrink">
-            <div className="mx-auto w-full max-w-4xl space-y-10">
-              {/* Clean Info Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-6 shrink-0 -mt-10 bg-white/90 -mx-6 px-6 sm:-mx-14 sm:px-14 lg:-mx-20 lg:px-20 pt-6 shadow-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex gap-2 bg-slate-100/80 rounded-xl p-1.5 -ml-2 -my-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIsEditing(false)}
-                      className={`h-9 px-4 text-xs font-bold rounded-xl transition-all ${!isEditing
-                          ? "bg-white text-emerald-600 shadow-sm border border-slate-200/50"
-                          : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
-                        }`}
-                    >
-                      <Eye className="w-3.5 h-3.5 mr-1.5" /> ดูตัวอย่าง (Preview)
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIsEditing(true)}
-                      className={`h-9 px-4 text-xs font-bold rounded-xl transition-all ${isEditing
-                          ? "bg-white text-emerald-600 shadow-sm border border-slate-200/50"
-                          : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
-                        }`}
-                    >
-                      <Pencil className="w-3.5 h-3.5 mr-1.5" /> แก้ไขสด (Edit)
-                    </Button>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCopyToWordNotion}
-                    disabled={isCopying}
-                    className="h-10 px-4 text-xs font-bold text-slate-600 hover:text-emerald-600 hover:scale-[1.02] border-slate-200 bg-white hover:bg-slate-50 rounded-xl shadow-sm transition-all flex items-center gap-2 ml-4 disabled:opacity-50 disabled:pointer-events-none"
-                  >
-                    {isCopying ? (
-                      <><div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /> กำลังคัดลอก...</>
-                    ) : (
-                      copied ? <><Check className="w-4 h-4 text-emerald-600" /> คัดลอกแล้ว</> : <><Copy className="w-4 h-4 text-slate-500" /> คัดลอก</>
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleExportWord}
-                    disabled={isExportingWord}
-                    className="h-10 px-4 text-xs font-bold text-slate-600 hover:text-blue-600 hover:scale-[1.02] border-slate-200 bg-white hover:bg-slate-50 rounded-xl shadow-sm transition-all flex items-center gap-2 ml-2 disabled:opacity-50 disabled:pointer-events-none"
-                  >
-                    {isExportingWord ? (
-                      <><div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /> กำลังสร้างไฟล์...</>
-                    ) : (
-                      <><Download className="w-4 h-4 text-blue-500" /> ดาวน์โหลด Word (.docx)</>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Unified Styled Article Body */}
-              <div className="space-y-10 animate-fade-in pr-2">
-                {/* Title Area - Editable directly in place with textarea */}
-                <div className="space-y-4">
-                  {isEditing ? (
-                    <textarea
-                      ref={titleTextareaRef}
-                      rows={1}
-                      value={article.title || ''}
-                      onChange={(e) => handleUpdateField('title', e.target.value)}
-                      className="w-full text-4xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-snug border-0 border-b-2 border-dashed border-slate-200 focus:border-emerald-500 hover:bg-slate-50 p-4 -ml-4 rounded-2xl transition-all focus-visible:ring-0 resize-none bg-transparent outline-none focus:outline-none placeholder:text-slate-300 font-sans overflow-hidden"
-                      placeholder="ชื่อบทความ (Article Title)..."
-                    />
-                  ) : (
-                    <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-snug font-sans">
-                      {article.title || 'Untitled Article'}
-                    </h1>
-                  )}
-
-                  {/* Details row matching Preview exactly */}
-                  <div className="flex items-center gap-3 text-xs text-slate-500 font-bold font-sans tracking-wide uppercase">
-                    <span>วันที่สร้าง: {new Date(Number(article.date) || article.date || Date.now()).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                    <span className="text-emerald-600 bg-emerald-50 px-3 py-1 rounded-xl shadow-sm">Keyword: {article.keyword || 'None'}</span>
-                  </div>
-                </div>
-
-                <Separator className="bg-slate-100" />
-
-                {isEditing ? (
-                  <div className="bg-slate-50/80 border border-slate-100 rounded-3xl p-2 shadow-inner">
-                    <WysiwygEditor
-                      content={article.content || ''}
-                      onChange={(markdown) => handleUpdateField('content', markdown)}
-                    />
-                  </div>
-                ) : (
-                  <div className="markdown-body max-w-none text-lg leading-relaxed text-slate-700 font-sans pb-16">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm, remarkBreaks]}
-                      rehypePlugins={[rehypeRaw]}
-                      components={{
-                        img: MarkdownImage
-                      }}
-                    >
-                      {article.content || ''}
-                    </ReactMarkdown>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Right Sidebar (Controls) */}
-          <aside className="w-full lg:w-[320px] shrink-0 bg-slate-50/70 border-t lg:border-t-0 lg:border-l border-slate-200/60 py-6 px-6 lg:overflow-y-auto space-y-10 hide-scrollbar z-10  relative">
-            {(() => {
-              const title = (article.title || '').trim();
-              const meta = (article.meta_description || '').trim();
-              const kw = (article.keyword || '').trim().toLowerCase();
-              const body = String(article.content || '');
-              const firstPara = body.split(/\n\s*\n/).find(x => x.trim() && !x.trim().startsWith('#') && !x.trim().startsWith('!['))?.toLowerCase() || '';
-              const imgs = (body.match(/!\[[^\]]*\]\(/g) || []).length;
-              const h2s = (body.match(/^##\s/gm) || []).length;
-              const items = [
-                { ok: title.length >= 25 && title.length <= 70, text: `ชื่อบทความยาว ${title.length} ตัวอักษร`, hint: 'ควรอยู่ที่ 25–70' },
-                { ok: !!kw && title.toLowerCase().includes(kw), text: 'มีคีย์เวิร์ดในชื่อบทความ', hint: kw ? 'ใส่คีย์เวิร์ดในชื่อ' : 'ยังไม่ได้ใส่คีย์เวิร์ดหลัก' },
-                { ok: !!kw && firstPara.includes(kw), text: 'มีคีย์เวิร์ดในย่อหน้าแรก', hint: 'เอ่ยถึงคีย์เวิร์ดตั้งแต่ย่อหน้าแรก' },
-                { ok: meta.length >= 100 && meta.length <= 170, text: `Meta description ยาว ${meta.length} ตัวอักษร`, hint: 'ควรอยู่ที่ 100–170' },
-                { ok: h2s >= 3, text: `มีหัวข้อหลัก ${h2s} หัวข้อ`, hint: 'ควรมีอย่างน้อย 3' },
-                { ok: imgs >= 2 || !!article.cover_image, text: `มีรูปในเนื้อหา ${imgs} รูป`, hint: 'เพิ่มรูปประกอบ' },
-              ];
-              const done = items.filter(i => i.ok).length;
-              return (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 mb-6">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-heading font-semibold text-slate-900">ตรวจ SEO</span>
-                    <span className={`text-xs font-bold rounded-full px-2.5 py-1 ${done === items.length ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{done}/{items.length} ผ่าน</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden mb-3"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${(done / items.length) * 100}%` }} /></div>
-                  <ul className="space-y-2">
-                    {items.map((it, i) => (
-                      <li key={i} className="flex items-start gap-2 text-[13px]">
-                        <span className={`mt-0.5 size-4 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold ${it.ok ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500'}`}>{it.ok ? '✓' : '!'}</span>
-                        <span className={it.ok ? 'text-slate-700' : 'text-slate-500'}>{it.text}{!it.ok && <span className="text-slate-400"> · {it.hint}</span>}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })()}
-
-            <div className="space-y-8">
-              <div className="space-y-3">
-                <Label className="text-sm font-semibold text-slate-800">คีย์เวิร์ดหลัก</Label>
-                <Input
-                  value={article.keyword || ''}
-                  onChange={(e) => handleUpdateField('keyword', e.target.value)}
-                  placeholder="เช่น ถุงสูญญากาศ"
-                  className=""
-                />
-              </div>
-
-              <div className="space-y-3">
-                <Label className="text-sm font-semibold text-slate-800 flex justify-between">คำอธิบายใต้ชื่อใน Google <span className="font-normal text-slate-400 tabular-nums">{(article.meta_description || '').length}/160</span></Label>
-                <Textarea
-                  value={article.meta_description || ''}
-                  onChange={(e) => handleUpdateField('meta_description', e.target.value)}
-                  placeholder="สรุปบทความสั้นๆ 1–2 ประโยค ให้คนอยากคลิก"
-                  className="min-h-[110px] resize-none"
-                />
-              </div>
-
-              <div className="space-y-3">
-                <Label className="text-sm font-semibold text-slate-800">ภาพปก</Label>
-                <div 
-                  className="aspect-video bg-white rounded-2xl overflow-hidden relative group border border-slate-200 shadow-sm cursor-pointer"
-                >
-                  <div className="w-full h-full overflow-hidden relative">
-                    <MarkdownImage
-                      src={article?.cover_image || ''}
-                      alt="Cover"
-                      className="w-full h-full object-cover m-0 shadow-none"
-                    />
-                    <div className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-3 transition-all duration-300 ">
-                      <Button onClick={() => setIsImageModalOpen(true)} className="bg-white/90 text-slate-900 hover:bg-white px-4 py-2 rounded-xl font-bold text-sm shadow-xl transform translate-y-4 group-hover:translate-y-0 transition-all duration-300 flex items-center gap-2">
-                        <Eye className="w-4 h-4" /> ดูภาพเต็ม
-                      </Button>
-                      <Button onClick={() => setFeaturedImageModalOpen(true)} className="bg-emerald-600/90 text-white hover:bg-emerald-600 px-4 py-2 rounded-xl font-bold text-sm shadow-xl transform translate-y-4 group-hover:translate-y-0 transition-all duration-300 delay-75 flex items-center gap-2">
-                        <ImageIcon className="w-4 h-4" /> เปลี่ยนรูปภาพ
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-8 space-y-4 border-t border-slate-200">
-                <Button onClick={handleSave} className="w-full h-14 bg-primary hover:bg-emerald-700 text-white font-bold text-sm rounded-2xl  transition-all transform hover:scale-[1.02]">
-                  <Save className="w-4 h-4 mr-2" /> บันทึกบทความ
-                </Button>
-                <div className="flex items-center gap-3">
-                  <Button size="icon" variant="outline" className="h-12 w-12 rounded-2xl bg-white border border-slate-200 text-slate-500 hover:text-emerald-600 hover:bg-slate-50 shadow-sm transition-all group">
-                    <DownloadCloud className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                  </Button>
-                  <Button size="icon" variant="outline" className="h-12 w-12 rounded-2xl bg-white border border-slate-200 text-slate-500 hover:text-emerald-600 hover:bg-slate-50 shadow-sm transition-all group">
-                    <Share2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                  </Button>
-                  <Button size="icon" variant="outline" className="h-12 w-12 rounded-2xl bg-white border border-slate-200 text-slate-500 hover:text-emerald-600 hover:bg-slate-50 shadow-sm transition-all ml-auto group">
-                    <MoreVertical className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </aside>
+            )}
+          </article>
         </main>
+
+        {/* แผงข้าง */}
+        <aside className="w-full shrink-0 space-y-4 border-t border-slate-200 bg-slate-50 p-4 lg:w-[360px] lg:overflow-y-auto lg:border-l lg:border-t-0">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-1">
+            {([['seo', 'SEO'], ['media', 'รูปปกและไฟล์']] as const).map(([value, text]) => (
+              <button key={value} type="button" onClick={() => setActiveTab(value)} aria-pressed={activeTab === value}
+                className={`h-8 rounded-md text-sm font-semibold ${activeTab === value ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600'}`}>{text}</button>
+            ))}
+          </div>
+
+          {activeTab === 'seo' ? (
+            <>
+              <div className={`${card} flex items-center gap-4`}>
+                <ScoreRing value={score} size={84} label="" />
+                <div>
+                  <p className="font-bold text-slate-900">คะแนน SEO</p>
+                  <p className="text-sm text-slate-500">ผ่าน {checks.filter(c => c.ok).length} จาก {checks.length} ข้อ</p>
+                </div>
+              </div>
+
+              <label className="block text-sm font-semibold text-slate-800">คีย์เวิร์ดหลัก
+                <input className={`${input} mt-1.5 h-10 font-normal`} value={article.keyword || ''} onChange={e => handleUpdateField('keyword', e.target.value)} placeholder="เช่น ยิงเลเซอร์โลโก้" />
+              </label>
+
+              <div className={card} aria-label="ตัวอย่างผลค้นหา">
+                <p className="mb-2 text-xs font-semibold text-slate-500">ตัวอย่างบน Google</p>
+                <p className="truncate text-xs text-slate-600">เว็บของคุณ › {slug || '…'}</p>
+                <p className="line-clamp-1 text-[17px] leading-snug text-[#1a0dab]">{article.title || 'ชื่อบทความ'}</p>
+                <p className="line-clamp-2 text-[13px] leading-relaxed text-slate-600">{meta || 'ยังไม่มีคำอธิบาย Google จะหยิบข้อความจากหน้าเอง'}</p>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label htmlFor="ed-meta" className="text-sm font-semibold text-slate-800">คำอธิบายใต้ชื่อ</label>
+                  <button type="button" onClick={askMeta} disabled={writingMeta} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 disabled:opacity-50">
+                    <Sparkles className={`size-3.5 ${writingMeta ? 'animate-pulse' : ''}`} /> {writingMeta ? 'กำลังเขียน…' : 'ให้ AI เขียน'}
+                  </button>
+                </div>
+                <textarea id="ed-meta" className={`${input} h-28 resize-none py-2`} value={meta} onChange={e => handleUpdateField('meta_description', e.target.value)} placeholder="สรุป 1–2 ประโยคให้คนอยากคลิก" />
+                <p className="mt-1 text-right text-xs tabular-nums text-slate-400">{meta.length}/160</p>
+              </div>
+
+              <ul className={`${card} space-y-2.5`}>
+                {[...checks].sort((a, b) => Number(a.ok) - Number(b.ok)).map(c => (
+                  <li key={c.label} className="flex items-start gap-2 text-[13px]">
+                    {c.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="ผ่าน" /> : <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-500" aria-label="ควรแก้" />}
+                    <span className={c.ok ? 'text-slate-500' : 'font-medium text-slate-800'}>{c.label}{!c.ok && <span className="block text-xs font-normal text-slate-500">{c.hint}</span>}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <>
+              <div className={card}>
+                <p className="mb-2 text-sm font-semibold text-slate-800">ภาพปก</p>
+                {article.cover_image ? (
+                  <button type="button" onClick={() => setIsImageModalOpen(true)} className="block aspect-video w-full overflow-hidden rounded-lg border border-slate-200" aria-label="ดูภาพเต็ม">
+                    <MarkdownImage src={article.cover_image} alt="ภาพปก" className="m-0 h-full w-full object-cover" />
+                  </button>
+                ) : <div className="flex aspect-video items-center justify-center rounded-lg border border-dashed border-slate-300 text-sm text-slate-400">ยังไม่มีภาพปก</div>}
+                <button type="button" onClick={() => setFeaturedImageModalOpen(true)} className={`${bar} mt-3 w-full justify-center border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}>
+                  <ImageIcon className="size-4" /> {article.cover_image ? 'เปลี่ยนภาพปก' : 'เพิ่มภาพปก'}
+                </button>
+              </div>
+              <div className={`${card} space-y-2`}>
+                <p className="text-sm font-semibold text-slate-800">นำบทความออกไปใช้ที่อื่น</p>
+                <button type="button" onClick={handleCopyToWordNotion} disabled={isCopying} className={`${bar} w-full justify-center border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}>
+                  {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />} {isCopying ? 'กำลังคัดลอก…' : copied ? 'คัดลอกแล้ว' : 'คัดลอกทั้งบทความ'}
+                </button>
+                <button type="button" onClick={handleExportWord} disabled={isExportingWord} className={`${bar} w-full justify-center border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}>
+                  <Download className="size-4" /> {isExportingWord ? 'กำลังสร้างไฟล์…' : 'ดาวน์โหลด Word'}
+                </button>
+              </div>
+            </>
+          )}
+        </aside>
       </div>
-      
+
       {/* Save Success Toast */}
       {showSaveToast && (
         <div className="fixed bottom-6 right-6 z-[100] flex items-center gap-3 bg-white text-slate-900 px-5 py-3.5 rounded-xl shadow-2xl animate-in slide-in-from-bottom-5 fade-in duration-300">

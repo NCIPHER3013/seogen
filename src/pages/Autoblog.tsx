@@ -1,5 +1,6 @@
 // หน้า Autoblog: เพิ่มบทความเข้าคิว ตรวจก่อนเผยแพร่ ปฏิทิน และตารางทำซ้ำ
 import React, { useCallback, useEffect, useState } from 'react';
+import Mascot from '@/components/Mascot';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Loader2, Pause, Play, Plus, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,12 +12,9 @@ import {
   MODE_LABEL, moveJob, parseKeywords, pauseSchedule, removeJob, removeSchedule,
   type Autoblog as Blog, type Job, type Mode,
 } from '@/lib/autoblog';
+import PageHeader from '@/components/PageHeader';
+import { field, label, panel, primary, quiet, segment, segmentItem } from '@/lib/ui';
 
-const field = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-emerald-600';
-const label = 'mb-1.5 block text-sm font-semibold text-slate-800';
-const quiet = 'inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50';
-const primary = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0B8A62] px-5 text-sm font-semibold text-white hover:bg-[#097552] disabled:opacity-60';
-const panel = 'rounded-xl border border-slate-200 bg-white';
 const tone: Record<Job['status'], string> = {
   pending: 'bg-slate-100 text-slate-700',
   running: 'bg-amber-100 text-amber-800',
@@ -80,13 +78,16 @@ function AddDialog({ open, onClose, workspaceId, sites, onAdded }: {
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [form, setForm] = useState({
     text: '', campaignId: '', siteId: '', mode: 'review' as Mode, timing: 'schedule' as Timing,
-    at: '', everyDays: 1, days: [1, 2, 3, 4, 5], time: '09:00', perRun: 1, name: '', feedUrl: '', rss: false,
+    at: '', everyDays: 1, days: [1, 2, 3, 4, 5], time: '09:00', perRun: 1, name: '', feedUrl: '', source: 'keywords' as 'keywords' | 'rss' | 'news', query: '',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (patch: Partial<typeof form>) => setForm(f => ({ ...f, ...patch }));
   const items = parseKeywords(form.text);
-  const rss = form.timing === 'repeat' && form.rss;
+  // ข่าว = RSS ของ Bing News ตามคำค้น เซิร์ฟเวอร์ทำงานเหมือน RSS ทั่วไป
+  const rss = form.timing === 'repeat' && form.source !== 'keywords';
+  const news = rss && form.source === 'news';
+  const feedUrl = news ? `https://www.bing.com/news/search?q=${encodeURIComponent(form.query.trim())}&format=rss&setlang=th&cc=TH` : form.feedUrl;
 
   useEffect(() => {
     if (!open || !workspaceId) return;
@@ -106,7 +107,7 @@ function AddDialog({ open, onClose, workspaceId, sites, onAdded }: {
       let warnings: string[];
       if (form.timing === 'repeat') {
         ({ warnings } = await addSchedule({
-          ...base, source: rss ? 'rss' : 'keywords', feedUrl: form.feedUrl, name: form.name,
+          ...base, source: rss ? 'rss' : 'keywords', feedUrl, name: form.name || (news ? `ข่าว: ${form.query.trim()}` : ''),
           days: form.days, times: [form.time], perRun: form.perRun,
         }));
       } else {
@@ -114,7 +115,7 @@ function AddDialog({ open, onClose, workspaceId, sites, onAdded }: {
         ({ warnings } = await addJobs({ ...base, runAt, everyDays: form.everyDays }));
       }
       onAdded(warnings.length ? `เพิ่มแล้ว · คำที่อาจชนกับบทความเดิม: ${warnings.join(', ')}` : 'เพิ่มแล้ว');
-      set({ text: '', name: '', feedUrl: '' });
+      set({ text: '', name: '', feedUrl: '', query: '' });
       onClose();
     } catch (err: any) {
       setError(err.message);
@@ -171,15 +172,24 @@ function AddDialog({ open, onClose, workspaceId, sites, onAdded }: {
                   <input type="number" min={1} max={10} className={field} value={form.perRun} onChange={e => set({ perRun: Number(e.target.value) })} />
                 </label>
               </div>
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" className="accent-emerald-600" checked={form.rss} onChange={e => set({ rss: e.target.checked })} />
-                เขียนจากข่าวใน RSS แทนคีย์เวิร์ด
+              <label className="block text-sm text-slate-600">เขียนจาก
+                <select className={field} value={form.source} onChange={e => set({ source: e.target.value as typeof form.source })}>
+                  <option value="keywords">คีย์เวิร์ดที่ใส่เอง</option>
+                  <option value="news">ข่าวตามคำค้น</option>
+                  <option value="rss">ลิงก์ RSS</option>
+                </select>
               </label>
               <input className={field} aria-label="ชื่อตารางนี้" placeholder="ชื่อตารางนี้ (ไม่ใส่ก็ได้)" value={form.name} onChange={e => set({ name: e.target.value })} />
             </div>
           )}
 
-          {rss ? (
+          {news ? (
+            <div>
+              <label htmlFor="ab-query" className={label}>คำค้นข่าว</label>
+              <input id="ab-query" required maxLength={100} className={field} placeholder="เช่น อีสปอร์ตไทย" value={form.query} onChange={e => set({ query: e.target.value })} />
+              <p className="mt-1.5 text-xs text-slate-500">AI เขียนใหม่โดยอ้างอิงหน้าข่าว ควรตั้ง "รอตรวจ" ก่อนเผยแพร่</p>
+            </div>
+          ) : rss ? (
             <div>
               <label htmlFor="ab-feed" className={label}>ลิงก์ RSS</label>
               <input id="ab-feed" type="url" required className={field} value={form.feedUrl} onChange={e => set({ feedUrl: e.target.value })} />
@@ -296,6 +306,7 @@ export default function Autoblog() {
   const [blogs, setBlogs] = useState<Blog[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [tab, setTab] = useState<'queue' | 'calendar' | 'schedules'>('queue');
+  const [only, setOnly] = useState<Job['status'] | ''>('');
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -343,32 +354,34 @@ export default function Autoblog() {
 
   if (!user) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin" /></div>;
 
-  const review = jobs.filter(j => j.status === 'needs_review').length;
-  const failed = jobs.filter(j => j.status === 'failed').length;
   const order: Job['status'][] = ['needs_review', 'failed', 'running', 'pending', 'done'];
-  const queue = [...jobs].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (a.run_at || '9').localeCompare(b.run_at || '9'));
+  const queue = jobs.filter(j => !only || j.status === only).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (a.run_at || '9').localeCompare(b.run_at || '9'));
 
   return (
     <AppLayout user={user}>
-      <div className="mx-auto w-full max-w-5xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">Autoblog</h1>
-            <p className="mt-1 text-slate-500">ตั้งคิวไว้ ระบบเขียนและส่งขึ้นเว็บตามเวลา</p>
-          </div>
+      <div className="space-y-6">
+        <PageHeader mascot="gear" title="Autoblog" hint="ตั้งคิวไว้ ระบบเขียนและส่งขึ้นเว็บตามเวลา">
           <button className={primary} onClick={() => setAdding(true)} disabled={!workspaceId}><Plus className="size-4" /> เพิ่มบทความ</button>
+        </PageHeader>
+
+        <div className={`${panel} grid grid-cols-2 gap-px overflow-hidden !bg-slate-100 sm:grid-cols-4`}>
+          {([['needs_review', 'รอตรวจ', 'text-sky-700'], ['pending', 'รอเวลา', 'text-slate-900'], ['running', 'กำลังเขียน', 'text-amber-700'], ['failed', 'ไม่สำเร็จ', 'text-red-600']] as const).map(([value, text, color]) => {
+            const count = jobs.filter(j => j.status === value).length;
+            return (
+              <button key={value} aria-pressed={only === value} onClick={() => { setOnly(only === value ? '' : value); setTab('queue'); }}
+                className={`px-5 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${only === value ? 'bg-emerald-50' : 'bg-white hover:bg-slate-50'}`}>
+                <span className={`block text-2xl font-bold ${count ? color : 'text-slate-300'}`}>{count}</span>
+                <span className="text-sm text-slate-500">{text}</span>
+              </button>
+            );
+          })}
         </div>
 
         {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
         {notice && <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
-        {failed > 0 && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">มี {failed} งานไม่สำเร็จ ดูสาเหตุในคิว</p>}
-
-        <div className="flex gap-1 border-b border-slate-200" role="tablist">
-          {([['queue', `คิวและรอตรวจ${review ? ` (${review})` : ''}`], ['calendar', 'ปฏิทิน'], ['schedules', `ตารางทำซ้ำ (${blogs.length})`]] as const).map(([value, text]) => (
-            <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === value ? 'border-emerald-600 text-emerald-800' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-              {text}
-            </button>
+        <div className={segment} role="tablist">
+          {([['queue', 'คิว'], ['calendar', 'ปฏิทิน'], ['schedules', `ตารางทำซ้ำ (${blogs.length})`]] as const).map(([value, text]) => (
+            <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={segmentItem(tab === value)}>{text}</button>
           ))}
         </div>
 
@@ -378,7 +391,7 @@ export default function Autoblog() {
           <Calendar jobs={jobs} run={run} busy={busy} />
         ) : tab === 'queue' ? (
           queue.length === 0
-            ? <p className={`${panel} p-8 text-center text-sm text-slate-500`}>ยังไม่มีงานในคิว กด "เพิ่มบทความ" เพื่อเริ่ม</p>
+            ? <p className={`${panel} p-8 text-center text-sm text-slate-500`}>{only ? 'ไม่มีงานในสถานะนี้' : 'ยังไม่มีงานในคิว กด "เพิ่มบทความ" เพื่อเริ่ม'}</p>
             : <ul className={`${panel} divide-y divide-slate-100`}>{queue.map(job => <JobRow key={job.id} job={job} run={run} busy={busy} />)}</ul>
         ) : blogs.length === 0 ? (
           <p className={`${panel} p-8 text-center text-sm text-slate-500`}>ยังไม่มีตารางทำซ้ำ กด "เพิ่มบทความ" แล้วเลือก "ทำซ้ำ"</p>

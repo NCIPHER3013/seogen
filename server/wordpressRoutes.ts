@@ -124,7 +124,7 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
     if (typeof articleId !== 'string' || !UUID.test(articleId)) throw new WpError('กรุณาบันทึกบทความก่อนเผยแพร่');
 
     const site = await findSite(userId, siteId, EDIT);
-    const article = must(await db.from('articles').select('id, title, content, keyword')
+    const article = must(await db.from('articles').select('id, title, content, keyword, meta_description')
       .eq('id', articleId).eq('user_id', userId).maybeSingle());
     if (!article) throw new WpError('ไม่พบบทความ', 404);
     if (!article.title?.trim() || !article.content?.trim()) throw new WpError('บทความยังไม่มีชื่อหรือเนื้อหา');
@@ -160,7 +160,8 @@ export function registerWordPressRoutes(app: Express, db: any, options: { credKe
         categoryIds: Array.isArray(categoryIds) ? categoryIds.filter(Number.isInteger) : [],
         tags: Array.isArray(tags) ? tags.filter((t: unknown) => typeof t === 'string') : [],
         slug: typeof slug === 'string' ? slug : undefined,
-        excerpt: typeof excerpt === 'string' ? excerpt : undefined,
+        excerpt: (typeof excerpt === 'string' && excerpt.trim()) || article.meta_description || undefined,
+        keyword: article.keyword || undefined,
       }, state, patch => update({
         ...(patch.media && { media: patch.media }),
         ...(patch.wpPostId !== undefined && { wp_post_id: patch.wpPostId }),

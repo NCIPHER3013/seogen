@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import Mascot from '@/components/Mascot';
 import { 
   FileText, LayoutDashboard, Sparkles, Plus, User, LogOut,
   Search, Edit3, Trash2, Loader2, FileCheck, FileClock,
   ChevronLeft, ChevronRight, Send
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { sendWebhook } from '@/lib/tools';
+import PageHeader from '@/components/PageHeader';
+import { panel, primary, quiet, segment, segmentItem } from '@/lib/ui';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -22,6 +22,7 @@ export default function Articles() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [status, setStatus] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [publishList, setPublishList] = useState<Article[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -82,7 +83,7 @@ export default function Articles() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to delete this article?')) {
+    if (window.confirm('ลบบทความนี้? กู้คืนไม่ได้')) {
       const success = await deleteArticle(id);
       if (success) {
         setArticles(articles.filter(a => a.id !== id));
@@ -91,15 +92,36 @@ export default function Articles() {
     }
   };
 
-  const filteredArticles = articles.filter(a => 
-    a.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    a.content?.toLowerCase().includes(searchQuery.toLowerCase())
+  const [hook, setHook] = useState('');
+  const sendToHook = async () => {
+    const url = localStorage.getItem('webhook_url');
+    if (!url) return setHook('ยังไม่ได้ใส่ลิงก์ Webhook ที่หน้า "เว็บไซต์"');
+    if (!window.confirm(`ส่ง ${selected.size} บทความไปที่ ${new URL(url).host}?`)) return;
+    let sent = 0;
+    try {
+      for (const id of selected) { setHook(`กำลังส่ง ${sent + 1}/${selected.size}…`); await sendWebhook(id, url); sent++; }
+      setHook(`ส่งแล้ว ${sent} บทความ`);
+      setSelected(new Set());
+    } catch (e: any) {
+      setHook(`ส่งได้ ${sent} บทความ แล้วหยุด: ${e.message}`);
+    }
+  };
+
+  const statusOf = (a: Article) => {
+    const s = a.status?.toLowerCase();
+    return s === 'completed' || s === 'published' || s === 'generating' ? s : 'draft';
+  };
+  const query = searchQuery.toLowerCase();
+  const filteredArticles = articles.filter(a =>
+    (status === 'all' || statusOf(a) === status) &&
+    (a.title?.toLowerCase().includes(query) || a.content?.toLowerCase().includes(query)),
   );
+  const tabs = [['all', 'ทั้งหมด'], ['completed', 'เสร็จแล้ว'], ['published', 'เผยแพร่แล้ว'], ['draft', 'ร่าง']];
 
   // Reset to first page when search query changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery]);
+  }, [searchQuery, status]);
 
   const totalPages = Math.ceil(filteredArticles.length / ITEMS_PER_PAGE);
   const paginatedArticles = filteredArticles.slice(
@@ -118,169 +140,115 @@ export default function Articles() {
   const pickable = paginatedArticles.filter(a => a.status?.toLowerCase() !== 'generating').map(a => a.id);
   const allPicked = pickable.length > 0 && pickable.every(id => selected.has(id));
 
-  const getStatusBadge = (status: string) => {
-    switch (status?.toLowerCase()) {
-      case 'completed': return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-0"><FileCheck className="w-3 h-3 mr-1" /> เสร็จสิ้น</Badge>;
-      case 'published': return <Badge className="bg-sky-100 text-sky-800 hover:bg-sky-100 border-0">เผยแพร่แล้ว</Badge>;
-      case 'generating': return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-0"><Loader2 className="w-3 h-3 mr-1 animate-spin" /> กำลังสร้าง</Badge>;
-      default: return <Badge className="bg-slate-50 text-slate-700 hover:bg-slate-50 border-0"><FileClock className="w-3 h-3 mr-1" /> ร่าง</Badge>;
-    }
+  const STATUS: Record<string, [string, string]> = {
+    completed: ['เสร็จแล้ว', 'bg-emerald-50 text-emerald-800'],
+    published: ['เผยแพร่แล้ว', 'bg-sky-50 text-sky-800'],
+    generating: ['กำลังสร้าง', 'bg-amber-50 text-amber-800'],
+    draft: ['ร่าง', 'bg-slate-100 text-slate-700'],
   };
+  // ตัวอย่างเนื้อหาแบบข้อความล้วน ไม่โชว์เครื่องหมาย Markdown หรือลิงก์รูป
+  const excerpt = (md = '') => md.slice(0, 3000)
+    .replace(/!\[[^\]]*\]\([^)]*\)?/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+.*$/gm, '').replace(/[*_>`|#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 110);
+  const iconButton = 'flex size-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-600';
 
   if(!user) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>;
 
   return (
     <AppLayout user={user}>
-      <div className="flex-1 w-full">
-        
-        {/* Main Content Area */}
-        <main className="relative z-10">
-          <div className="max-w-6xl mx-auto space-y-6">
-            
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">บทความของคุณ</h1>
-                <p className="text-slate-500 mt-1">จัดการและดูประวัติบทความที่ถูกสร้างโดย AI ทั้งหมดของคุณที่นี่</p>
-              </div>
-              <Button onClick={() => navigate('/campaign/new')} size="lg">
-                <Plus className="w-4 h-4" /> สร้างบทความใหม่
-              </Button>
-            </div>
+      <div className="space-y-6">
+        <PageHeader mascot="laptop" title="บทความ" hint="บทความทั้งหมดที่ AI เขียนให้ เปิดแก้ หรือส่งขึ้นเว็บได้จากที่นี่">
+          <button className={primary} onClick={() => navigate('/campaign/new')}><Plus className="size-4" /> เขียนบทความใหม่</button>
+        </PageHeader>
 
-            <Card className="overflow-hidden py-0 gap-0">
-              <div className="p-4 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="text" 
-                    placeholder="ค้นหาชื่อบทความ..." 
-                    className="well w-full h-10 pl-9 pr-4 rounded-lg text-sm"
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                  />
-                </div>
-              </div>
-              {selected.size > 0 && (
-                <div className="flex flex-wrap items-center gap-3 border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm" role="status">
-                  <span className="font-semibold text-emerald-900">เลือกแล้ว {selected.size} บทความ</span>
-                  {selected.size >= MAX_BULK && <span className="text-xs text-amber-700">เลือกได้สูงสุด {MAX_BULK} ต่อครั้ง</span>}
-                  <div className="ml-auto flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setSelected(new Set())}>ล้างการเลือก</Button>
-                    {/* บทความเก่าสุดก่อน เวลาตั้งเวลาเรียงกันจะได้ตามลำดับที่เขียน */}
-                    <Button size="sm" onClick={() => setPublishList(articles.filter(a => selected.has(a.id)).reverse())}>
-                      <Send className="w-4 h-4" /> เผยแพร่ที่เลือก
-                    </Button>
-                  </div>
-                </div>
-              )}
-              <CardContent className="p-0">
-                {loading ? (
-                  <div className="py-20 flex flex-col items-center justify-center text-slate-500">
-                    <Loader2 className="w-8 h-8 animate-spin text-emerald-500 mb-4" />
-                    <p>กำลังโหลดบทความ...</p>
-                  </div>
-                ) : filteredArticles.length === 0 ? (
-                  <div className="py-20 flex flex-col items-center justify-center text-slate-500">
-                    <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 border border-slate-100 shadow-inner">
-                      <FileText className="w-8 h-8 text-slate-700" />
-                    </div>
-                    <p className="text-lg font-semibold text-slate-900 mb-1">{searchQuery ? 'ไม่พบบทความที่ตรงกับคำค้นหา' : 'ยังไม่มีบทความ'}</p>
-                    <p className="text-sm text-center max-w-sm">{searchQuery ? 'ลองเปลี่ยนคำค้นหา หรือล้างช่องค้นหา' : 'เริ่มจากเพิ่มคีย์เวิร์ดในหน้าแคมเปญ แล้วบทความที่สร้างเสร็จจะมาอยู่ที่นี่'}</p>
-                    {!searchQuery && <Button onClick={() => navigate('/campaign/new')} className="mt-5"><Plus className="w-4 h-4" /> ไปเพิ่มคีย์เวิร์ด</Button>}
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader className="bg-slate-50/80">
-                        <TableRow className="hover:bg-transparent border-slate-100">
-                          <TableHead className="w-10 py-4 pl-6">
-                            <input type="checkbox" className="size-4 accent-[#0B8A62]" checked={allPicked} disabled={pickable.length === 0}
-                              onChange={e => select(pickable, e.target.checked)} aria-label="เลือกทุกบทความในหน้านี้" />
-                          </TableHead>
-                          <TableHead className="font-semibold text-slate-500 py-4">ชื่อบทความ</TableHead>
-                          <TableHead className="font-semibold text-slate-500 py-4 w-32">สถานะ</TableHead>
-                          <TableHead className="font-semibold text-slate-500 py-4 w-40">สร้างเมื่อ</TableHead>
-                          <TableHead className="font-semibold text-slate-500 py-4 w-24 text-right pr-6">จัดการ</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {paginatedArticles.map((article) => (
-                          <TableRow key={article.id} className="hover:bg-slate-50/80 transition-colors border-slate-100 group">
-                            <TableCell className="pl-6 py-4">
-                              <input type="checkbox" className="size-4 accent-[#0B8A62]" checked={selected.has(article.id)} disabled={!pickable.includes(article.id)}
-                                onChange={e => select([article.id], e.target.checked)} aria-label={`เลือก ${article.title || 'บทความไม่มีชื่อ'}`} />
-                            </TableCell>
-                            <TableCell className="py-4">
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center border border-emerald-900/50 flex-shrink-0 group-hover:bg-emerald-100 transition-colors">
-                                  <FileText className="w-5 h-5 text-emerald-600" />
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="font-medium text-slate-900 truncate">{article.title || 'ไม่มีชื่อเรื่อง (Untitled)'}</p>
-                                  <p className="text-xs text-slate-500 truncate mt-0.5 max-w-[200px] sm:max-w-sm">{(article.content || '').substring(0, 80)}...</p>
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell className="py-4">
-                              {getStatusBadge(article.status)}
-                            </TableCell>
-                            <TableCell className="py-4 text-sm text-slate-500">
-                              {new Date(article.created_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })}
-                            </TableCell>
-                            <TableCell className="pr-6 py-4 text-right">
-                              <div className="flex items-center justify-end gap-1">
-                                <Button variant="ghost" size="icon" onClick={() => navigate(`/article/${article.id}`)} className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 h-8 w-8">
-                                  <Edit3 className="w-4 h-4" />
-                                </Button>
-                                <Button variant="ghost" size="icon" onClick={() => setPublishList([article])} title="เผยแพร่ไป WordPress" aria-label="เผยแพร่ไป WordPress" className="text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 h-8 w-8">
-                                  <Send className="w-4 h-4" />
-                                </Button>
-                                <Button variant="ghost" size="icon" onClick={() => handleDelete(article.id)} className="text-slate-500 hover:text-red-600 hover:bg-red-50 h-8 w-8">
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </CardContent>
-              
-              {!loading && filteredArticles.length > ITEMS_PER_PAGE && (
-                <div className="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50 text-sm">
-                  <div className="text-slate-500">
-                    แสดง {(currentPage - 1) * ITEMS_PER_PAGE + 1} ถึง {Math.min(currentPage * ITEMS_PER_PAGE, filteredArticles.length)} จากทั้งหมด {filteredArticles.length} รายการ
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      disabled={currentPage === 1}
-                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                      className="h-8 gap-1 shadow-lg shadow-slate-200/50 text-slate-500"
-                    >
-                      <ChevronLeft className="w-4 h-4" /> ก่อนหน้า
-                    </Button>
-                    <div className="flex items-center justify-center min-w-[32px] font-medium text-slate-700">
-                      {currentPage} / {totalPages}
-                    </div>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      disabled={currentPage === totalPages}
-                      onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                      className="h-8 gap-1 shadow-lg shadow-slate-200/50 text-slate-500"
-                    >
-                      ถัดไป <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className={segment} role="group" aria-label="กรองตามสถานะ">
+            {tabs.map(([value, text]) => (
+              <button key={value} aria-pressed={status === value} className={segmentItem(status === value)} onClick={() => setStatus(value)}>
+                {text} <span className="font-normal text-slate-400">{value === 'all' ? articles.length : articles.filter(a => statusOf(a) === value).length}</span>
+              </button>
+            ))}
           </div>
-        </main>
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <input type="search" placeholder="ค้นหาบทความ" aria-label="ค้นหาบทความ" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm focus-visible:outline-3 focus-visible:outline-emerald-600/20" />
+          </div>
+        </div>
+
+        {hook && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">{hook}</p>}
+
+        <div className={`${panel} overflow-hidden`}>
+          {selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-3 border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm" role="status">
+              <span className="font-semibold text-emerald-900">เลือกแล้ว {selected.size} บทความ</span>
+              {selected.size >= MAX_BULK && <span className="text-xs text-amber-700">เลือกได้สูงสุด {MAX_BULK} ต่อครั้ง</span>}
+              <div className="ml-auto flex gap-2">
+                <button className={quiet} onClick={() => setSelected(new Set())}>ล้างการเลือก</button>
+                <button className={quiet} onClick={sendToHook}>ส่งไป Webhook</button>
+                {/* บทความเก่าสุดก่อน เวลาตั้งเวลาเรียงกันจะได้ตามลำดับที่เขียน */}
+                <button className={`${quiet} !border-emerald-600 !bg-emerald-600 !text-white`} onClick={() => setPublishList(articles.filter(a => selected.has(a.id)).reverse())}>
+                  <Send className="size-4" /> เผยแพร่ที่เลือก
+                </button>
+              </div>
+            </div>
+          )}
+
+          {loading ? (
+            <p className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500" role="status"><Loader2 className="size-5 animate-spin" /> กำลังโหลดบทความ…</p>
+          ) : filteredArticles.length === 0 ? (
+            <div className="py-16 text-center text-sm text-slate-500">
+              <Mascot pose={articles.length ? 'think' : 'stuck'} className="mx-auto mb-3 h-32" />
+              <p className="font-semibold text-slate-900">{articles.length ? 'ไม่พบบทความตามที่กรอง' : 'ยังไม่มีบทความ'}</p>
+              <p className="mt-1">{articles.length ? 'ลองเปลี่ยนคำค้นหาหรือสถานะ' : 'เพิ่มคีย์เวิร์ดในหน้าแคมเปญ บทความที่เขียนเสร็จจะมาอยู่ที่นี่'}</p>
+              {!articles.length && <button className={`${primary} mt-4`} onClick={() => navigate('/campaign/new')}><Plus className="size-4" /> เพิ่มคีย์เวิร์ด</button>}
+            </div>
+          ) : (
+            <>
+              <label className="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+                <input type="checkbox" className="size-4 accent-[#0B8A62]" checked={allPicked} disabled={pickable.length === 0}
+                  onChange={e => select(pickable, e.target.checked)} />
+                เลือกทุกบทความในหน้านี้
+              </label>
+              <ul className="divide-y divide-slate-100">
+                {paginatedArticles.map(article => {
+                  const [text, tone] = STATUS[statusOf(article)];
+                  const name = article.title || 'บทความไม่มีชื่อ';
+                  return (
+                    <li key={article.id} className={`flex items-center gap-3 px-4 py-3.5 transition-colors ${selected.has(article.id) ? 'bg-emerald-50/50' : 'hover:bg-slate-50'}`}>
+                      <input type="checkbox" className="size-4 shrink-0 accent-[#0B8A62]" checked={selected.has(article.id)} disabled={!pickable.includes(article.id)}
+                        onChange={e => select([article.id], e.target.checked)} aria-label={`เลือก ${name}`} />
+                      <Link to={`/article/${article.id}`} className="min-w-0 flex-1 rounded focus-visible:outline-2 focus-visible:outline-emerald-600">
+                        <p className="truncate font-semibold text-slate-900">{name}</p>
+                        <p className="truncate text-xs text-slate-500">{excerpt(article.content || '') || 'ยังไม่มีเนื้อหา'}</p>
+                      </Link>
+                      <span className={`hidden shrink-0 rounded-md px-2 py-1 text-xs font-semibold sm:inline-block ${tone}`}>{text}</span>
+                      <span className="hidden w-24 shrink-0 text-right text-xs text-slate-500 md:block">
+                        {new Date(article.created_at).toLocaleDateString('th-TH', { year: '2-digit', month: 'short', day: 'numeric' })}
+                      </span>
+                      <div className="flex shrink-0">
+                        <button className={iconButton} onClick={() => navigate(`/article/${article.id}`)} title="แก้ไข" aria-label={`แก้ไข ${name}`}><Edit3 className="size-4" /></button>
+                        <button className={iconButton} onClick={() => setPublishList([article])} title="เผยแพร่ไป WordPress" aria-label={`เผยแพร่ ${name}`}><Send className="size-4" /></button>
+                        <button className={`${iconButton} hover:!bg-red-50 hover:!text-red-600`} onClick={() => handleDelete(article.id)} title="ลบ" aria-label={`ลบ ${name}`}><Trash2 className="size-4" /></button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+
+          {!loading && filteredArticles.length > ITEMS_PER_PAGE && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 p-3 text-sm text-slate-500">
+              <span>{(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filteredArticles.length)} จาก {filteredArticles.length}</span>
+              <div className="flex items-center gap-2">
+                <button className={quiet} disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}><ChevronLeft className="size-4" /> ก่อนหน้า</button>
+                <span className="font-medium text-slate-700">{currentPage} / {totalPages}</span>
+                <button className={quiet} disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)}>ถัดไป <ChevronRight className="size-4" /></button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       <PublishDialog articles={publishList} onClose={sent => { setPublishList([]); select(sent, false); }} />
     </AppLayout>

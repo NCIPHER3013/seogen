@@ -324,6 +324,7 @@ export interface PublishInput {
   tags?: string[];
   slug?: string;
   excerpt?: string;
+  keyword?: string;
 }
 
 export interface Publication {
@@ -368,6 +369,8 @@ export async function publishPost(
     excerpt: input.excerpt?.trim() || makeExcerpt(html),
   };
   if (featured) post.featured_media = featured;
+  // ปลั๊กอินของเรานำไปใส่ Yoast / Rank Math ส่วน WordPress ล้วนจะเมินค่านี้
+  post.ctseo_meta = { description: post.excerpt, keyword: input.keyword || '' };
   if (input.categoryIds?.length) post.categories = input.categoryIds;
   if (input.tags?.length) post.tags = await resolveTags(conn, input.tags, fetcher);
   if (input.status === 'future') post.date_gmt = new Date(input.date!).toISOString().slice(0, 19);

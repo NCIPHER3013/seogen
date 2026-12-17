@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Mascot from '@/components/Mascot';
 import { apiFetch } from '@/lib/api';
-import { Map, Loader2, Sparkles, Building, Target, CheckCircle2, FileText, ChevronDown, List, Plus, Save, Trash2, FolderOpen } from 'lucide-react';
+import { Map, Loader2, Sparkles, Building, Target, CheckCircle2, FileText, ChevronDown, Plus, Save, Trash2, FolderOpen, List, Search, Users } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import PageHeader from '@/components/PageHeader';
+import { field } from '@/lib/ui';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import {
   Accordion,
@@ -28,7 +28,7 @@ import { fetchProjects, saveProject, deleteProject, TopicalMapProject } from '@/
 import ProjectBar from '@/components/ProjectBar';
 import SendToCampaign from '@/components/SendToCampaign';
 import {
-  activeProjectKey, createProject, listProjects, loadWorkspace, renameProject, scopeFor, type Project,
+  activeProjectKey, createProject, listProjects, loadWorkspace, updateProject, scopeFor, type Project,
 } from '@/lib/campaignSync';
 import { addToCampaign, fetchMapLinks, fetchQueuedKeys, linkMap, parseTitles, type PlanItem } from '@/lib/topicalCampaign';
 import type { Suggestion } from '../../server/keywordSuggest';
@@ -257,6 +257,14 @@ export default function TopicalMap() {
     mermaid.initialize({ startOnLoad: false, theme: 'default' });
   }, []);
 
+  const fillFrom = (s: Record<string, any> = {}) => setFormData(f => ({
+    ...f,
+    brand: f.brand || s.brand || '',
+    businessType: f.businessType || s.businessType || '',
+    mainProduct: f.mainProduct || s.mainProduct || '',
+    targetAudience: f.targetAudience || s.audience || '',
+  }));
+
   const openSpace = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -266,6 +274,7 @@ export default function TopicalMap() {
       const current = list.find(p => p.id === wanted) || list.find(p => p.is_default) || list[0];
       setLinks(await fetchMapLinks(workspaceId));
       setSpace({ userId: user.id, workspaceId, projects: list, campaignId: current.id });
+      fillFrom(current.settings);
       setQueued(await fetchQueuedKeys(current.id));
     } catch (e) {
       console.warn('[TopicalMap] ไม่ได้เชื่อมโปรเจ็กต์:', e);
@@ -276,7 +285,7 @@ export default function TopicalMap() {
     if (!space) return;
     localStorage.setItem(activeProjectKey(space.userId), campaignId);
     setSpace({ ...space, projects: projectList || space.projects, campaignId });
-    handleProjectSelect('new');
+    handleProjectSelect('new', (projectList || space.projects).find(p => p.id === campaignId)?.settings);
     try {
       setQueued(await fetchQueuedKeys(campaignId));
     } catch (e) {
@@ -331,7 +340,7 @@ export default function TopicalMap() {
     setProjects(data);
   };
 
-  const handleProjectSelect = (id: string) => {
+  const handleProjectSelect = (id: string, settings = space?.projects.find(p => p.id === space.campaignId)?.settings) => {
     setSelectedProjectId(id);
     setSuggestions([]);
     setSuggestError('');
@@ -346,6 +355,7 @@ export default function TopicalMap() {
         additionalInfo: ''
       });
       setResult('');
+      fillFrom(settings);
     } else {
       const p = projects.find(x => x.id === id);
       if (p) {
@@ -616,38 +626,63 @@ export default function TopicalMap() {
     !formData.brand && 'ชื่อแบรนด์',
     !formData.businessType && 'ประเภทธุรกิจ',
   ].filter(Boolean) as string[];
-  const hasOptional = !!(formData.mainProduct || formData.targetAudience || formData.additionalInfo);
+
+  const input = (name: keyof typeof formData, title: string, placeholder: string, required = false, wide = false) => (
+    <div className={`space-y-1.5 ${wide ? 'sm:col-span-2' : ''}`}>
+      <label htmlFor={`map-${name}`} className="flex items-center justify-between text-sm font-semibold text-slate-800">
+        {title}
+        {required
+          ? (formData[name].trim() ? <CheckCircle2 className="size-4 text-emerald-600" aria-label="กรอกแล้ว" /> : <span className="rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-800">ต้องกรอก</span>)
+          : <span className="text-xs font-normal text-slate-400">ไม่บังคับ</span>}
+      </label>
+      <input id={`map-${name}`} name={name} required={required} value={formData[name]} onChange={handleChange} disabled={isGenerating} placeholder={placeholder} className={field} />
+    </div>
+  );
+  const part = (Icon: typeof Map, title: string, note: string, children: React.ReactNode) => (
+    <fieldset className="grid gap-4 p-6 sm:p-8 xl:grid-cols-[230px_minmax(0,1fr)]">
+      <legend className="sr-only">{title}</legend>
+      <div aria-hidden>
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-[#0C2A1E] text-emerald-300"><Icon className="size-5" /></span>
+        <p className="mt-3 font-bold text-slate-900">{title}</p>
+        <p className="mt-1 text-sm leading-relaxed text-slate-500">{note}</p>
+      </div>
+      <div className="grid content-start gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+  const done = 4 - missing.length;
 
   return (
     <AppLayout>
       <div className="relative z-10 flex flex-col gap-6">
 
-        <div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">Topical Map</h1>
-          <p className="text-slate-500 mt-1">วางแผนหัวข้อเนื้อหาทั้งเว็บไซต์ให้ครอบคลุมธุรกิจ ใช้โปรเจ็กต์เดียวกับหน้าแคมเปญ</p>
-        </div>
-
-        {space && (
+        {space ? (
           <ProjectBar
+            mascot="think"
+            title="Topical Map"
+            hint="วางแผนหัวข้อเนื้อหาทั้งเว็บให้ครอบคลุมธุรกิจ"
             projects={space.projects}
             activeId={space.campaignId}
             busy={isGenerating}
             busyNote="กำลังสร้างแผนอยู่ สลับโปรเจ็กต์ได้เมื่อสร้างเสร็จ"
             onSelect={id => selectCampaign(id)}
-            onCreate={async name => {
-              const project = await createProject(space.workspaceId, name);
+            onCreate={async (name, settings) => {
+              const project = await createProject(space.workspaceId, name, settings);
               await selectCampaign(project.id, await listProjects(space.workspaceId));
             }}
-            onRename={async name => {
-              await renameProject(space.campaignId, name);
-              setSpace({ ...space, projects: await listProjects(space.workspaceId) });
+            onUpdate={async (name, settings) => {
+              await updateProject(space.campaignId, name, settings);
+              const list = await listProjects(space.workspaceId);
+              setSpace({ ...space, projects: list });
+              if (selectedProjectId === 'new') fillFrom(list.find(p => p.id === space.campaignId)?.settings);
             }}
           />
+        ) : (
+          <PageHeader title="Topical Map" hint="วางแผนหัวข้อเนื้อหาทั้งเว็บให้ครอบคลุมธุรกิจ" />
         )}
 
         <div className="grid lg:grid-cols-[272px_minmax(0,1fr)] gap-6 items-start">
           {/* รายการแผน */}
-          <aside className="plate rounded-2xl p-3 lg:sticky lg:top-24">
+          <aside className="plate rounded-2xl p-3 lg:sticky lg:top-6">
             <Button onClick={() => handleProjectSelect('new')} variant={selectedProjectId === 'new' ? 'default' : 'outline'} className="w-full h-11 justify-start">
               <Plus className="w-4 h-4" /> แผนใหม่
             </Button>
@@ -665,70 +700,49 @@ export default function TopicalMap() {
           </aside>
 
           {/* ฟอร์ม */}
-          <section className="plate rounded-3xl overflow-hidden min-w-0">
-            <div className="p-6 sm:p-8 space-y-6">
-              <div>
-                <h2 className="font-heading text-xl font-bold text-slate-900">{selectedProjectId === 'new' ? 'แผนใหม่' : 'แก้ไขแผน'}</h2>
-                <p className="text-sm text-slate-500 mt-1">กรอก 4 ช่องที่มีดอกจันก็เริ่มได้ ช่องอื่นช่วยให้ AI วางแผนแม่นขึ้น</p>
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>ชื่อแผน <span className="text-red-500">*</span></Label>
-                  <Input name="projectName" placeholder="เช่น แผน SEO บริษัท ABC" value={formData.projectName} onChange={handleChange} disabled={isGenerating} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>คีย์เวิร์ดหลัก <span className="text-red-500">*</span></Label>
-                  <Input name="keyword" placeholder="เช่น ขายบ้าน, กาแฟลดน้ำหนัก" value={formData.keyword} onChange={handleChange} disabled={isGenerating} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>ชื่อแบรนด์ / บริษัท <span className="text-red-500">*</span></Label>
-                  <Input name="brand" placeholder="เช่น Apple, Nike, บริษัท ABC" value={formData.brand} onChange={handleChange} disabled={isGenerating} />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>ประเภทธุรกิจ <span className="text-red-500">*</span></Label>
-                  <Input name="businessType" placeholder="เช่น ร้านกาแฟ, คลินิกทำฟัน, ขายเสื้อผ้า" value={formData.businessType} onChange={handleChange} disabled={isGenerating} />
+          <section className="min-w-0 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white shadow-sm" aria-label={selectedProjectId === 'new' ? 'แผนใหม่' : 'แก้ไขแผน'}>
+            {part(Target, 'เป้าหมายของแผน', 'คีย์เวิร์ดหลักคือแกนกลางของผัง ทุกหัวข้อจะแตกออกจากคำนี้', <>
+              <div className="space-y-1.5 sm:col-span-2">
+                <label htmlFor="map-keyword" className="flex items-center justify-between text-sm font-semibold text-slate-800">
+                  คีย์เวิร์ดหลัก
+                  {formData.keyword.trim() ? <CheckCircle2 className="size-4 text-emerald-600" aria-label="กรอกแล้ว" /> : <span className="rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-800">ต้องกรอก</span>}
+                </label>
+                <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-600/40 bg-emerald-50/40 px-4 focus-within:border-emerald-600">
+                  <Search className="size-5 shrink-0 text-emerald-700" />
+                  <input id="map-keyword" name="keyword" required value={formData.keyword} onChange={handleChange} disabled={isGenerating} placeholder="เช่น ยิงเลเซอร์โลโก้" className="h-14 min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none placeholder:font-normal" />
                 </div>
               </div>
+              {input('projectName', 'ชื่อแผน', 'เช่น แผน SEO บริษัท ABC', true, true)}
+            </>)}
 
-              <details open={hasOptional} className="group rounded-2xl border border-slate-200 bg-slate-50/50">
-                <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-sm font-semibold text-slate-700">
-                  <span>ข้อมูลเพิ่มเติม <span className="font-normal text-slate-500">(ไม่บังคับ)</span></span>
-                  <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" />
-                </summary>
-                <div className="grid gap-5 sm:grid-cols-2 px-5 pb-5">
-                  <div className="space-y-1.5">
-                    <Label>สินค้า / บริการหลัก</Label>
-                    <Input name="mainProduct" placeholder="เช่น อเมริกาโน่, จัดฟันใส" value={formData.mainProduct} onChange={handleChange} disabled={isGenerating} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>กลุ่มลูกค้า</Label>
-                    <Input name="targetAudience" placeholder="เว้นว่างให้ AI คิดให้" value={formData.targetAudience} onChange={handleChange} disabled={isGenerating} />
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label>จุดเด่น / พื้นที่บริการ / โปรโมชัน</Label>
-                    <Textarea name="additionalInfo" placeholder="เช่น ส่งฟรีทั่วกรุงเทพ, เปิดมา 10 ปี" value={formData.additionalInfo} onChange={handleChange} disabled={isGenerating} className="min-h-[80px] resize-y" />
-                  </div>
+            {part(Building, 'ธุรกิจของคุณ', 'ให้ AI เสนอหัวข้อที่ตรงกับของที่คุณขายจริง', <>
+              {input('brand', 'ชื่อแบรนด์ / บริษัท', 'เช่น บริษัท ABC', true)}
+              {input('businessType', 'ประเภทธุรกิจ', 'เช่น ร้านกาแฟ, คลินิกทำฟัน', true)}
+              {input('mainProduct', 'สินค้า / บริการหลัก', 'เช่น อเมริกาโน่, จัดฟันใส', false, true)}
+            </>)}
+
+            {part(Users, 'ลูกค้าและจุดขาย', 'ช่วยให้หัวข้อพูดกับคนที่ใช่ เว้นว่างได้', <>
+              {input('targetAudience', 'กลุ่มลูกค้า', 'เว้นว่างให้ AI คิดให้', false, true)}
+              <div className="space-y-1.5 sm:col-span-2">
+                <label htmlFor="map-additionalInfo" className="flex items-center justify-between text-sm font-semibold text-slate-800">จุดเด่น / พื้นที่บริการ / โปรโมชัน <span className="text-xs font-normal text-slate-400">ไม่บังคับ</span></label>
+                <textarea id="map-additionalInfo" name="additionalInfo" value={formData.additionalInfo} onChange={handleChange} disabled={isGenerating} placeholder="เช่น ส่งฟรีทั่วกรุงเทพ, เปิดมา 10 ปี" className={`${field} !h-24 resize-y py-2.5`} />
+              </div>
+            </>)}
+
+            {error && <p className="bg-red-50 px-6 py-4 text-sm text-red-700 sm:px-8" role="alert">{error}</p>}
+
+            <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-4 rounded-b-3xl bg-white/95 px-6 py-4 sm:px-8">
+              <div className="min-w-48 flex-1">
+                <p className="text-sm text-slate-600">{missing.length ? <>เหลือ <b>{missing.join(', ')}</b></> : <b className="text-emerald-700">ครบแล้ว พร้อมสร้างผัง</b>}</p>
+                <div className="mt-2 flex max-w-xs gap-1.5" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={4} aria-label="ช่องที่ต้องกรอก">
+                  {[0, 1, 2, 3].map(i => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < done ? 'bg-emerald-600' : 'bg-slate-200'}`} />)}
                 </div>
-              </details>
-
-              {error && (
-                <div className="p-4 bg-red-50 text-red-700 text-sm rounded-xl border border-red-200 flex items-start gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-red-500 mt-1.5 shrink-0" />
-                  {error}
-                </div>
-              )}
-            </div>
-
-            <div className="sticky bottom-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-6 sm:px-8 py-4">
-              <p className="text-sm text-slate-500">
-                {missing.length > 0 ? <>ยังต้องกรอก: <span className="font-semibold text-slate-700">{missing.join(', ')}</span></> : 'พร้อมสร้างแผนผังแล้ว'}
-              </p>
+              </div>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => handleSaveProject()} disabled={isGenerating || isSaving || !formData.projectName} className="h-11">
-                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} บันทึก
+                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} บันทึกร่าง
                 </Button>
-                <Button onClick={handleGenerate} disabled={isGenerating || missing.length > 0} className="h-11 px-5">
+                <Button onClick={handleGenerate} disabled={isGenerating || missing.length > 0} className="h-11 px-6">
                   {isGenerating ? <><Loader2 className="h-4 w-4 animate-spin" /> กำลังวิเคราะห์...</> : <><Sparkles className="h-4 w-4" /> สร้าง Topical Map</>}
                 </Button>
               </div>

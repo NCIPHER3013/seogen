@@ -127,6 +127,7 @@ export function createApiApp({ cropWatermark, shrinkImage }: {
     const autoblog = createAutoblog({
       db: supabaseAdmin, publish: wordpress.publishArticle, makeEnv,
       addLinks: async (userId, siteId, markdown, keyword) => (await tools.addLinks(userId, siteId, markdown, keyword)).markdown,
+      writeMeta: tools.writeMeta,
     });
     app.use('/api/autoblog', rateLimit(120, 10 * 60 * 1000));
     autoblog.register(app);

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, LayoutDashboard, Plus, FileText, User, Sparkles, LogOut, Menu, X, Users, Loader2, Map, Globe } from 'lucide-react';
+import Mascot from '@/components/Mascot';
+import { BarChart3, BookOpen, KeyRound, CalendarClock, FileText, Globe, LayoutDashboard, LogOut, Map, Menu, Plus, ScanSearch, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAdmin } from '@/hooks/useAdmin';
 import { AnimatePresence, motion } from 'framer-motion';
-import Waves from '@/components/Waves';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -108,118 +108,87 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
     navigate('/');
   };
 
-  const navLinks = [
-    { to: "/dashboard", icon: LayoutDashboard, label: "ภาพรวม" },
-    { to: "/campaign/new", icon: Plus, label: "สร้างแคมเปญ" },
-    { to: "/articles", icon: FileText, label: "บทความ" },
-    { to: "/autoblog", icon: CalendarClock, label: "Autoblog" },
-    { to: "/topical-map", icon: Map, label: "Topical Map" },
-    { to: "/knowledge", icon: FileText, label: "ข้อมูลแบรนด์" },
-    { to: "/sites", icon: Globe, label: "เว็บไซต์" }
+  const groups = [
+    { name: '', links: [{ to: '/dashboard', icon: LayoutDashboard, label: 'ภาพรวม' }] },
+    { name: 'เขียน', links: [{ to: '/articles', icon: FileText, label: 'บทความ' }, { to: '/autoblog', icon: CalendarClock, label: 'Autoblog' }] },
+    { name: 'วางแผน', links: [{ to: '/keywords', icon: KeyRound, label: 'คีย์เวิร์ด' }, { to: '/topical-map', icon: Map, label: 'Topical Map' }, { to: '/knowledge', icon: BookOpen, label: 'ข้อมูลแบรนด์' }] },
+    { name: 'เว็บของคุณ', links: [{ to: '/sites', icon: Globe, label: 'เว็บไซต์' }, { to: '/audit', icon: ScanSearch, label: 'ตรวจเว็บ' }, { to: '/report', icon: BarChart3, label: 'รายงาน' }] },
   ];
-
-  if (isAdmin) {
-    navLinks.push({ to: "/admin", icon: Users, label: "แอดมิน" });
-  }
+  if (isAdmin) groups.push({ name: 'ระบบ', links: [{ to: '/admin', icon: Users, label: 'แอดมิน' }] });
 
   const isActiveLink = (to: string) =>
     location.pathname.startsWith(to) && (to !== '/dashboard' || location.pathname === '/dashboard');
   const displayName = user?.email?.split('@')[0] || 'User';
+  const close = () => setIsMobileMenuOpen(false);
 
-  return (
-    <div className="min-h-[100dvh] paper-grid font-sans text-slate-900 selection:bg-emerald-500/20 flex flex-col relative overflow-x-clip">
-      {/* พื้นหลังคลื่น (ReactBits Waves) เส้นเขียวบางบนขาว */}
-      <div className="fixed inset-0 z-0 pointer-events-none opacity-70 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden>
-        <Waves rotation={90} lineColor="#d9ebe1" accentColor="#0B8A62" backgroundColor="#F7FAF8" spacing={22} amplitude={34} speed={0.35} mouseInteraction={false} clickRipple={false} dpr={1} />
+  const brand = (
+    <Link to="/dashboard" onClick={close} className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
+      <Mascot pose="face" className="size-10 rounded-xl bg-white p-0.5" />
+      <span className="font-heading text-lg font-bold tracking-tight">CipherTheSeo</span>
+    </Link>
+  );
+
+  const sidebar = (
+    <div className="flex h-full flex-col bg-[#0C2A1E] text-white">
+      <div className="px-5 pt-5 pb-4">{brand}</div>
+      <div className="px-3">
+        <Link to="/campaign/new" onClick={close} aria-current={isActiveLink('/campaign') ? 'page' : undefined}
+          className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#12A073] text-sm font-semibold transition-colors hover:bg-[#0E8C64] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">
+          <Plus className="size-4" /> สร้างแคมเปญ
+        </Link>
       </div>
-      {/* แถบนำทางหลัก: ขาวเรียบ ขอบล่างบาง */}
-      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="mx-auto max-w-7xl h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <Link to="/dashboard" className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
-            <span className="size-8 rounded-lg bg-[#0B8A62] text-white flex items-center justify-center">
-              <Sparkles className="size-4" />
-            </span>
-            <span className="font-heading text-lg font-bold tracking-tight text-[#10231B]">CipherTheSeo</span>
-          </Link>
-
-          <nav className="hidden md:flex items-stretch gap-1 h-full" aria-label="เมนูหลัก">
-            {navLinks.map(link => {
+      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="เมนูหลัก">
+        {groups.map(group => (
+          <div key={group.name} className="pt-3">
+            {group.name && <p className="px-3 pb-1.5 text-xs text-emerald-100/50">{group.name}</p>}
+            {group.links.map(link => {
               const active = isActiveLink(link.to);
               return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  aria-current={active ? 'page' : undefined}
-                  className={`px-2 lg:px-4 whitespace-nowrap text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
-                    active ? 'border-[#0B8A62] text-[#0B6B4C]' : 'border-transparent text-slate-500 hover:text-[#10231B]'
-                  }`}
-                >
-                  <link.icon className="size-4 hidden lg:block" /> {link.label}
+                <Link key={link.to} to={link.to} onClick={close} aria-current={active ? 'page' : undefined}
+                  className={`mb-0.5 flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-emerald-300 ${
+                    active ? 'bg-white text-[#0B6B4C]' : 'text-emerald-50/75 hover:bg-white/10 hover:text-white'
+                  }`}>
+                  <link.icon className="size-[18px]" /> {link.label}
                 </Link>
               );
             })}
-          </nav>
-
-          <div className="hidden md:flex items-center gap-3 shrink-0">
-            <div className="hidden lg:block text-right leading-tight max-w-[10rem]">
-              <p className="text-sm font-semibold truncate text-[#10231B]">{displayName}</p>
-              <p className="text-xs text-slate-500">บัญชีผู้ใช้</p>
-            </div>
-            <button
-              onClick={handleSignOut}
-              title="ออกจากระบบ"
-              aria-label="ออกจากระบบ"
-              className="size-10 rounded-lg border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-            >
-              <LogOut className="size-4" />
-            </button>
           </div>
+        ))}
+      </nav>
+      <div className="flex items-center gap-3 border-t border-white/10 p-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold uppercase">{displayName[0]}</span>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{displayName}</p>
+        <button onClick={handleSignOut} title="ออกจากระบบ" aria-label="ออกจากระบบ"
+          className="flex size-9 items-center justify-center rounded-lg text-emerald-50/70 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-emerald-300">
+          <LogOut className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
 
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            aria-label={isMobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
-            aria-expanded={isMobileMenuOpen}
-            className="md:hidden size-10 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
-          >
-            {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
-        </div>
+  return (
+    <div className="min-h-[100dvh] bg-[#F5F8F6] font-sans text-slate-900 selection:bg-emerald-500/20">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block print:hidden">{sidebar}</aside>
+
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#0C2A1E] px-4 text-white lg:hidden print:hidden">
+        {brand}
+        <button onClick={() => setIsMobileMenuOpen(true)} aria-label="เปิดเมนู" aria-expanded={isMobileMenuOpen}
+          className="flex size-10 items-center justify-center rounded-lg hover:bg-white/10"><Menu className="size-5" /></button>
       </header>
 
       <AnimatePresence>
         {isMobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.15 }}
-            className="md:hidden fixed top-16 left-0 right-0 z-40 bg-white border-b border-slate-200 rounded-none p-3 flex flex-col gap-1.5"
-          >
-            <p className="px-3 pt-1 pb-2 text-xs text-slate-500 border-b border-slate-200 mb-1">
-              เข้าสู่ระบบเป็น <span className="font-semibold text-slate-700">{displayName}</span>
-            </p>
-            {navLinks.map(link => (
-              <Link
-                key={link.to}
-                to={link.to}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`h-12 px-4 rounded-xl font-semibold flex items-center gap-3 ${
-                  isActiveLink(link.to) ? 'bg-emerald-50 text-emerald-800' : 'text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <link.icon className="size-5" /> {link.label}
-              </Link>
-            ))}
-            <div className="h-px bg-slate-200 my-1" />
-            <button onClick={handleSignOut} className="h-12 px-4 rounded-xl text-red-600 font-semibold hover:bg-red-50 flex items-center gap-3">
-              <LogOut className="size-5" /> ออกจากระบบ
-            </button>
+          <motion.div key="drawer" className="fixed inset-0 z-50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+            <button className="absolute inset-0 bg-black/50" aria-label="ปิดเมนู" onClick={close} />
+            <motion.div className="absolute inset-y-0 left-0 w-64 max-w-[85vw]" initial={{ x: -32 }} animate={{ x: 0 }} exit={{ x: -32 }} transition={{ duration: 0.15 }}>
+              {sidebar}
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-8 md:pt-10 pb-24 relative z-10">
-        {children}
+      <main className="min-w-0 px-4 pt-6 pb-24 sm:px-8 lg:ml-60 lg:pt-8 print:ml-0 print:p-0">
+        <div className="w-full">{children}</div>
       </main>
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Mascot from '@/components/Mascot';
 import { Map, Plus, FileText, Sparkles, Activity, ArrowRight, BarChart3, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useNavigate, Link } from 'react-router-dom';
@@ -87,6 +88,7 @@ export default function Dashboard() {
         {/* Hero */}
         <section className="lg:col-span-8 relative overflow-hidden rounded-2xl bg-[#0B8A62] text-white p-8 sm:p-10">
           <div className="absolute inset-0"><DotGrid dotSize={3} gap={22} baseColor="#2f9f7a" activeColor="#ffffff" proximity={120} tension={0} clickShock={false} glow={0.3} /></div>
+          <Mascot pose="cheer" className="absolute bottom-2 right-3 hidden w-48 xl:block" />
           <div className="relative pointer-events-none [&_a]:pointer-events-auto">
           <p className="text-sm font-medium text-white/80 mb-3">สวัสดี {name}</p>
           <h1 className="font-heading text-3xl sm:text-4xl font-bold tracking-tight leading-[1.25] mb-4 max-w-xl">
@@ -149,7 +151,7 @@ export default function Dashboard() {
           </div>
           {recent.length === 0 ? (
             <div className="well rounded-2xl text-center py-12 px-4">
-              <div className="size-14 rounded-2xl bg-white border border-slate-200 mx-auto flex items-center justify-center mb-4"><Activity className="size-6 text-slate-400" /></div>
+              <Mascot pose="think" className="mx-auto mb-3 h-32" />
               <h3 className="text-lg font-semibold text-slate-900 mb-1">ยังไม่มีบทความ</h3>
               <p className="text-slate-500 mb-6">สร้างแคมเปญแรกเพื่อให้ AI เริ่มร่างบทความ</p>
               <Link to="/campaign/new" className={buttonVariants({ size: 'lg' })}><Plus className="size-5" /> เริ่มสร้างแคมเปญ</Link>

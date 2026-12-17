@@ -2,6 +2,8 @@
 import type { Express } from 'express';
 import type { ArticleEnv } from '../src/services/articleCore';
 import { fetchSitePages, insertLinks, linkPrompt, parseJson, pickPages, removeBadLinks, type Page } from './linking';
+import { auditSite } from './audit';
+import { checkMentions, keywordIdeas, metaDescription, sendWebhook, summarizeBrand, testWebhook } from './extras';
 import type { Connection } from './wordpress';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -112,6 +114,26 @@ ${input.content.replace(/!\[[^\]]*\]\([^)]*\)/g, '').slice(0, 8000)}`);
       const site = await findSite(req.user.id, req.body?.siteId, ['owner', 'admin', 'editor']);
       return { pages: (await sitePages(site, true)).length };
     }));
+    app.post('/api/tools/audit', handle(async req => {
+      const site = await findSite(req.user.id, req.body?.siteId, ['owner', 'admin', 'editor']);
+      const pages = await sitePages(site, true);
+      return auditSite([site.url, ...pages.map(p => p.url)], fetcher);
+    }));
+    app.post('/api/tools/summarize', handle(async req => ({ summary: await summarizeBrand(ask, req.body?.text) })));
+    app.post('/api/tools/meta', handle(async req => ({ description: await metaDescription(ask, req.body || {}) })));
+    app.post('/api/tools/webhook-test', handle(async req => {
+      await testWebhook(String(req.body?.url || ''), fetcher);
+      return { ok: true };
+    }));
+    app.post('/api/tools/ideas', handle(async req => ({ ideas: await keywordIdeas(ask, req.body?.seed) })));
+    app.post('/api/tools/mentions', handle(async req => ({ results: await checkMentions(ask, req.body?.brand, req.body?.questions) })));
+    app.post('/api/tools/webhook', handle(async req => {
+      const article = must(await db.from('articles').select('id, title, content, keyword')
+        .eq('id', String(req.body?.articleId || '')).eq('user_id', req.user.id).maybeSingle());
+      if (!article) throw Object.assign(new Error('ไม่พบบทความ'), { status: 404 });
+      await sendWebhook(article, String(req.body?.url || ''), fetcher);
+      return { ok: true };
+    }));
     app.post('/api/tools/rewrite', handle(async req => ({
       text: await rewrite({ ...req.body, text: text(req.body?.text) }),
     })));
@@ -119,5 +141,6 @@ ${input.content.replace(/!\[[^\]]*\]\([^)]*\)/g, '').slice(0, 8000)}`);
       social({ title: text(req.body?.title, 'ชื่อบทความ'), content: text(req.body?.content), url: req.body?.url })));
   }
 
-  return { register, addLinks, rewrite, social };
+  const writeMeta = (input: { title: string; content: string; keyword?: string }) => metaDescription(ask, input);
+  return { register, addLinks, rewrite, social, writeMeta };
 }
