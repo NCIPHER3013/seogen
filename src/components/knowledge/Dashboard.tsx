@@ -1,4 +1,5 @@
 // แดชบอร์ดของ 1 เว็บ: ตารางข้อมูล 7 เรื่อง + รายละเอียด/แก้ไข + แถบขวา ทุกอย่างใช้ข้อมูลและคะแนนของเว็บนี้เท่านั้น
+import Mascot from '@/components/Mascot';
 import { Paged } from '@/components/Pager';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -145,6 +146,7 @@ export default function Dashboard(p: Props) {
         </div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-4">
+            <Mascot pose="shades" className="hidden size-24 shrink-0 sm:block" />
             <SiteLogo kind={site.kind} url={site.url} name={site.name} size={52} />
             <div className="min-w-0">
               <h1 className="truncate text-2xl font-bold text-[#10231B]">{site.name}</h1>

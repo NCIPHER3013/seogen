@@ -761,10 +761,13 @@ export default function TopicalMap() {
 
   const header = (title: React.ReactNode, hint: React.ReactNode, children?: React.ReactNode) => (
     <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-4">
+        <Mascot pose="think" className="size-20 shrink-0 sm:size-28" />
+        <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500"><span className="font-semibold text-slate-700">{active.name}</span></p>
         <h1 className="mt-1 text-2xl font-bold text-[#10231B]">{title}</h1>
         <p className="mt-1 text-sm text-slate-600">{hint}</p>
+      </div>
       </div>
       {children && <div className="flex items-center gap-2">{children}</div>}
     </header>
@@ -828,7 +831,7 @@ export default function TopicalMap() {
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           <li>
             <button type="button" onClick={newPlan} disabled={isGenerating} className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-emerald-300 bg-[#E6F4EE]/50 p-6 text-center transition-colors hover:border-emerald-500 hover:bg-[#E6F4EE] focus-visible:outline-2 focus-visible:outline-emerald-600">
-              <span className="grid size-12 place-items-center rounded-2xl bg-[#0B8A62] text-white"><Plus className="size-6" /></span>
+              <Mascot pose="chat" className="h-28" />
               <b className="text-base text-[#10231B]">สร้าง plan ใหม่</b>
               <span className="max-w-56 text-sm text-slate-600">ใส่คีย์เวิร์ดหลักคำเดียว ที่เหลือเติมจากข้อมูลธุรกิจให้แล้ว</span>
             </button>
@@ -1038,6 +1041,7 @@ export default function TopicalMap() {
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <button type="button" onClick={() => setView('choose')} disabled={isGenerating} className={`${quiet} !h-9`}><ArrowLeft className="size-4" />Plan ทั้งหมด</button>
+          <Mascot pose="checklist" className="hidden size-20 shrink-0 sm:block" />
           <div className="min-w-0 flex-1">
             <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-[#10231B]"><span className="truncate">{formData.projectName || 'plan ใหม่'}</span><Chip s={planStatus} /></h1>
             <p className="truncate text-sm text-slate-500">{active.name} · คีย์เวิร์ดหลัก “{formData.keyword}”{hasMap && titles.length > 0 && <> · {titles.length} ชื่อบทความในแผน</>}</p>

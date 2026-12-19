@@ -1,4 +1,5 @@
 // ตรวจเว็บ: หน้าเริ่ม → กำลังตรวจ → แดชบอร์ดผลตรวจ (คะแนน SEO, สุขภาพเว็บ, สิ่งที่ต้องแก้)
+import Mascot from '@/components/Mascot';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileDown, Globe, Loader2, RotateCcw, X } from 'lucide-react';
@@ -88,7 +89,9 @@ export default function Audit() {
       {result && <AuditReport result={result} site={site} agency={agency} client={client} />}
       <div className="space-y-5 print:hidden">
         <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
+          <div className="flex min-w-0 items-center gap-4">
+            <Mascot pose="search" className="size-20 shrink-0 sm:size-28" />
+            <div className="min-w-0 space-y-1.5">
             <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
               <span className="font-semibold text-[#0C2A1E]">{project.name}</span>
               {host && <><span aria-hidden>·</span><span className="inline-flex items-center gap-1"><Globe className="size-3.5" />{host}</span></>}
@@ -99,6 +102,7 @@ export default function Audit() {
                 : stage === 'scan' ? 'ระบบกำลังไล่เปิดหน้าและให้คะแนนทีละหน้า รออยู่หน้านี้ได้เลย'
                 : 'ระบบอ่านเว็บแบบเดียวกับที่ Google อ่าน ให้คะแนนสุขภาพ SEO และบอกว่าควรแก้อะไรก่อน'}
             </p>
+          </div>
           </div>
           {stage === 'done' && (
             <div className="relative flex flex-wrap gap-2">

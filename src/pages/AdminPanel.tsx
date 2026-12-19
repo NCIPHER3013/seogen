@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Mascot from '@/components/Mascot';
 import { Paged } from '@/components/Pager';
 import { apiFetch } from '@/lib/api';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -256,7 +257,7 @@ export default function AdminPanel() {
               <div className="space-y-8 animate-in fade-in duration-200">
                 
                 <div>
-                  <h2 className="text-2xl font-bold text-slate-900 tracking-tight">ภาพรวมระบบ (Overview)</h2>
+                  <h2 className="flex items-center gap-3 text-2xl font-bold text-slate-900 tracking-tight"><Mascot pose="shades" className="size-20 shrink-0" />ภาพรวมระบบ (Overview)</h2>
                   <p className="text-slate-500 mt-1">ติดตามสถานะและการใช้งานระบบในภาพรวม</p>
                 </div>
 
@@ -503,6 +504,7 @@ export default function AdminPanel() {
               <div className="space-y-6 animate-in fade-in duration-200">
                 <div>
                   <h2 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <Mascot pose="gear" className="size-20 shrink-0" />
                     <Sparkles className="w-6 h-6 text-emerald-600" />
                     ตั้งค่า AI ระบบ
                   </h2>

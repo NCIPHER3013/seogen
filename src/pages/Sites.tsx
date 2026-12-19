@@ -69,7 +69,7 @@ function Stat({ name, value, hint, tone = 'slate' }: { name: string; value: Reac
 function Empty({ title, text }: { title: string; text: string }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <Mascot pose="sit" className="h-24 w-auto" />
+      <Mascot pose="sleep" className="h-24 w-auto" />
       <p className="font-semibold text-slate-800">{title}</p>
       <p className="max-w-sm text-sm text-slate-500">{text}</p>
     </div>
@@ -93,6 +93,7 @@ function Neighbours({ host, siteId }: { host?: string; siteId?: string }) {
           </Link></li>
         ))}
       </ul>
+      <Mascot pose="phone" className="mx-auto mt-4 h-32" />
     </section>
   );
 }
@@ -145,6 +146,7 @@ function WpDashboard({ site, pubs, note, busy, passwordOpen, credentials, onBack
         <button type="button" onClick={onBack} className={`inline-flex items-center gap-1.5 rounded text-sm font-semibold text-slate-600 hover:text-emerald-700 ${ring}`}><ArrowLeft className="size-4" /> เว็บไซต์ทั้งหมด</button>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
+            <Mascot pose="tools" className="hidden size-24 shrink-0 sm:block" />
             <PlatformLogo id="wp" size={56} />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-slate-500">แดชบอร์ดเว็บ · WordPress</p>
@@ -263,6 +265,7 @@ function HookDashboard({ pf, url, onBack, onChanged }: { pf: string; url: string
         <button type="button" onClick={onBack} className={`inline-flex items-center gap-1.5 rounded text-sm font-semibold text-slate-600 hover:text-emerald-700 ${ring}`}><ArrowLeft className="size-4" /> เว็บไซต์ทั้งหมด</button>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
+            <Mascot pose="tools" className="hidden size-24 shrink-0 sm:block" />
             <PlatformLogo id={pf} size={56} />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-slate-500">แดชบอร์ดเว็บ · {pfName(pf)} · ส่งผ่าน Webhook</p>
@@ -558,7 +561,7 @@ export default function Sites() {
       <div className="space-y-5">
         <header className="space-y-4">
           <button type="button" onClick={() => setView('overview')} className={`inline-flex items-center gap-1.5 rounded text-sm font-semibold text-slate-600 hover:text-emerald-700 ${ring}`}><ArrowLeft className="size-4" /> เว็บไซต์ทั้งหมด</button>
-          <div className="flex items-center gap-4"><PlatformLogo id={pf} size={52} /><div><h1 className="text-2xl font-bold text-slate-900">เชื่อมเว็บ {pfName(pf)}</h1><p className="mt-0.5 text-sm text-slate-600">เชื่อมเสร็จแล้วเว็บนี้จะมีแดชบอร์ดของตัวเอง แยกจากเว็บอื่น</p></div></div>
+          <div className="flex items-center gap-4"><Mascot pose="gear" className="hidden size-24 shrink-0 sm:block" /><PlatformLogo id={pf} size={52} /><div><h1 className="text-2xl font-bold text-slate-900">เชื่อมเว็บ {pfName(pf)}</h1><p className="mt-0.5 text-sm text-slate-600">เชื่อมเสร็จแล้วเว็บนี้จะมีแดชบอร์ดของตัวเอง แยกจากเว็บอื่น</p></div></div>
         </header>
         {pf !== 'wp' ? (
           <HookConnect pf={pf} onBack={() => setView('overview')} onDone={() => { setHookTick(t => t + 1); setView('hook'); }} />
@@ -636,10 +639,13 @@ export default function Sites() {
     body = (
       <div className="space-y-5">
         <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-4">
+            <Mascot pose="globe" className="size-20 shrink-0 sm:size-28" />
+            <div className="min-w-0">
             <p className="text-sm text-slate-500">โปรเจ็กต์ <b className="text-slate-800">{project.name}</b></p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">เว็บไซต์</h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">เชื่อมเว็บที่จะลงบทความ แต่ละเว็บมีแดชบอร์ดของตัวเอง ตรวจการเชื่อมต่อ ดูประวัติการส่ง ยังไม่เชื่อมก็เขียนบทความและตรวจเว็บไปก่อนได้</p>
+          </div>
           </div>
           <button type="button" className={primary} onClick={() => document.getElementById('pick')?.scrollIntoView({ behavior: 'smooth' })}><Plus className="size-4" /> เพิ่มเว็บ</button>
         </header>

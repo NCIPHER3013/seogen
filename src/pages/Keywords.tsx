@@ -1,4 +1,5 @@
 // คีย์เวิร์ด: ค้นหาคำ (AI / พิมพ์เอง / ไฟล์ Search Console) → ติดตามเป็นบันไดอันดับ → ส่งไปสร้างบทความหรือ Topical Map
+import Mascot from '@/components/Mascot';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Network, X } from 'lucide-react';
@@ -83,9 +84,12 @@ export default function Keywords() {
           ? <Finder t={t} sites={sites} known={known} busy={busy} onFlash={setFlash} openTracked={() => setView('tracked')} sendArticles={sendArticles} goTopical={goTopical} />
           : (
             <>
-              <div>
+              <div className="flex min-w-0 items-center gap-4">
+                <Mascot pose="star" className="size-20 shrink-0 sm:size-28" />
+                <div>
                 <h1 className="text-2xl font-bold tracking-tight text-[#10231B]">คำที่ติดตาม</h1>
                 <p className="mt-1 text-sm text-slate-500">จัดตามอันดับใน Google — เห็นว่าคำไหนใกล้หน้าแรก แล้วส่งไปสร้างบทความหรือวางผัง Topical Map ได้ทีละหลายคำ</p>
+              </div>
               </div>
               <Ladder t={t} known={known} busy={busy} goFind={() => setView('find')} sendArticles={sendArticles} goTopical={goTopical} />
             </>

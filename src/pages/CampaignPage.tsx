@@ -47,7 +47,7 @@ export default function CampaignPage() {
     <CampaignSetup
       context={context}
       projectBar={(busy, syncFailed) => (
-        <PageHeader mascot="checklist" title="สร้างบทความ"
+        <PageHeader mascot="desk" title="สร้างบทความ"
           hint={syncFailed ? 'บันทึกขึ้นคลาวด์ไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้' : busy ? 'กำลังเขียนอยู่ อย่าปิดหน้านี้' : `โปรเจ็กต์ ${project.name} · บันทึกอัตโนมัติ`} />
       )}
     />

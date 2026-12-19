@@ -1,4 +1,5 @@
 // ตรวจเว็บ: หน้าเริ่มตรวจ และหน้าระหว่างตรวจ
+import Mascot from '@/components/Mascot';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, CircleDashed, Globe, History, Link2, Loader2, PenLine, ScanSearch, Search, Zap, ListChecks, Gauge } from 'lucide-react';
 import { field, panel, primary } from '@/lib/ui';
@@ -51,6 +52,8 @@ export function StartView({ linkedUrl, address, setAddress, onRun, history, erro
         </ul>
         <p className="mt-3 text-xs text-slate-500">ตรวจสูงสุด 25 หน้า · ใช้เวลา 1–2 นาที · อ่านอย่างเดียว ไม่แก้อะไรบนเว็บของคุณ · ตรวจซ้ำได้ไม่จำกัด</p>
       </section>
+
+      {recent.length === 0 && <Mascot pose="jetpack" className="mx-auto h-36 sm:h-40" />}
 
       {recent.length > 0 && (
         <section aria-label="ผลที่เคยตรวจ">

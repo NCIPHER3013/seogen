@@ -1,4 +1,5 @@
 // ตั้งรหัสผ่านใหม่ หลังกดลิงก์ในอีเมล
+import Mascot from '@/components/Mascot';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -32,6 +33,7 @@ export default function ResetPassword() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F5F8F6] p-4">
       <form onSubmit={submit} className={`${panel} w-full max-w-sm space-y-4 p-6`}>
+        <Mascot pose="calm" className="mx-auto size-32" />
         <h1 className="font-heading text-2xl font-bold text-slate-900">ตั้งรหัสผ่านใหม่</h1>
         {ready === false ? (
           <p className="text-sm text-slate-600">ลิงก์หมดอายุหรือถูกใช้ไปแล้ว <Link to="/login" className="font-semibold text-emerald-700 underline">ขอลิงก์ใหม่</Link></p>

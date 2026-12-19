@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Mascot from '@/components/Mascot';
 import { apiFetch } from '@/lib/api';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -1197,6 +1198,7 @@ ${article.content || ''}`;
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-[#EEF2F0] font-sans text-slate-800">
       <header className="flex shrink-0 flex-wrap items-center gap-2 bg-[#0C2A1E] px-3 py-2 text-white sm:px-4">
+        <Mascot pose="book" className="hidden size-12 shrink-0 md:block" />
         <button type="button" onClick={() => navigate(-1)} className={`${bar} !px-2 hover:bg-white/10`} aria-label="ย้อนกลับ"><ArrowLeft className="size-5" /></button>
         <div className="min-w-0 flex-1 basis-40">
           <Link to="/articles" className="block text-xs text-emerald-200/80 hover:text-white">บทความ</Link>

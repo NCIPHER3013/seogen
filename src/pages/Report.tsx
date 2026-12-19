@@ -76,7 +76,7 @@ export default function Report() {
       <div className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-4 print:hidden">
           <div className="flex items-center gap-4">
-            <Mascot pose="report" className="size-20 shrink-0" />
+            <Mascot pose="chart" className="size-20 shrink-0 sm:size-28" />
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-[#10231B]">รายงาน</h1>
               <p className="mt-1 text-sm text-slate-500">ส่งผลงานให้ลูกค้า และลองดูว่า AI รู้จักแบรนด์แค่ไหน</p>
@@ -118,6 +118,7 @@ export default function Report() {
                 <label className={label}>ชื่อลูกค้า<input className={`${field} mt-1.5 font-normal`} value={brand.client || ''} onChange={e => update({ client: e.target.value })} /></label>
                 <button className={`${primary} w-full`} onClick={() => window.print()}><Printer className="size-4" /> พิมพ์ / บันทึก PDF</button>
               </section>
+              <Mascot pose="trophy" className="mx-auto h-36" />
             </aside>
 
             <div className="rounded-3xl bg-slate-200/70 p-4 sm:p-10 print:bg-white print:p-0">

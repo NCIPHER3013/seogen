@@ -1,5 +1,6 @@
 // แท็บ "ค้นหาคำ": hero เขียว (ค้นหา / พิมพ์เอง / CSV / ให้ AI คิด) + ผลลัพธ์ + แผงข้าง
 // ตัวเลขทุกตัวมาจากข้อมูลจริงเท่านั้น: ไอเดีย AI ไม่มียอดค้นหา จึงแสดง "ความตรงกับธุรกิจ" ที่คิดจากข้อมูลธุรกิจของเว็บ, ไฟล์ Search Console มีอันดับ/การเห็น/คลิกจริง
+import Mascot from '@/components/Mascot';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, ChevronDown, ClipboardPaste, FileUp, History, Loader2, Network, Plus, Search, Sparkles } from 'lucide-react';
@@ -201,8 +202,13 @@ export default function Finder({ t, sites, known, busy: busyAction, onFlash, ope
         </div>
         <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:p-10">
           <div className="min-w-0">
-            <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-[34px]">ค้นหาคำที่ลูกค้าพิมพ์หาคุณ</h1>
-            <p className="mt-2 max-w-xl text-[15px] text-white/75">{HELP[mode]}</p>
+            <div className="flex items-center gap-4">
+              <Mascot pose="arrow" className="size-20 shrink-0 sm:size-28" />
+              <div className="min-w-0">
+                <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-[34px]">ค้นหาคำที่ลูกค้าพิมพ์หาคุณ</h1>
+                <p className="mt-2 max-w-xl text-[15px] text-white/75">{HELP[mode]}</p>
+              </div>
+            </div>
 
             <div className="mt-6 flex max-w-full flex-wrap gap-1.5" role="tablist" aria-label="วิธีเพิ่มคำ">
               {MODES.map(m => (
@@ -390,6 +396,7 @@ export default function Finder({ t, sites, known, busy: busyAction, onFlash, ope
               )}
             </SideCard>
           )}
+          <Mascot pose="surprise" className="mx-auto h-32" />
         </aside>
 
         {chosen.length > 0 && canPick && (

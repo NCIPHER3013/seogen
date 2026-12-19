@@ -454,3 +454,12 @@
 @keyframes mascot-fly { 0%, 100% { translate: -4px 5px; } 50% { translate: 5px -9px; } }
 @keyframes mascot-peek { 0%, 60%, 100% { translate: 0 0; } 75% { translate: 0 4px; } }
 @media (prefers-reduced-motion: reduce) { .mascot-float, .mascot-hop, .mascot-sway, .mascot-run, .mascot-fly, .mascot-peek { animation: none; } }
+/* เงาใต้สติกเกอร์ ให้ขอบขาวเห็นชัดบนพื้นสว่าง */
+.mascot-sticker { filter: drop-shadow(0 4px 7px rgb(12 42 30 / .22)); }
+
+/* ส่ายหัว และขยุกขยิกทีละเฟรมเหมือนกำลังทำงาน */
+.mascot-nod { animation: mascot-nod 1.8s ease-in-out infinite; transform-origin: 50% 85%; }
+.mascot-work { animation: mascot-work .64s step-end infinite; transform-origin: 50% 100%; }
+@keyframes mascot-nod { 0%, 100% { rotate: -8deg; scale: 1; } 25%, 75% { translate: 0 -5%; scale: .98 1.04; } 50% { rotate: 8deg; scale: 1; } }
+@keyframes mascot-work { 0% { translate: 0 0; rotate: -3deg; } 25% { translate: 0 -3px; rotate: 0deg; scale: .98 1.03; } 50% { translate: 0 0; rotate: 3deg; } 75%, 100% { translate: 0 1px; rotate: 0deg; scale: 1.03 .97; } }
+@media (prefers-reduced-motion: reduce) { .mascot-nod, .mascot-work { animation: none; } }

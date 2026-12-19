@@ -1,4 +1,5 @@
 // หน้าเผยแพร่ (Autoblog): เลือกบทความจากรูปปกทางซ้าย วางลงปฏิทิน ตรวจก่อนเผยแพร่ และตารางทำซ้ำ
+import Mascot from '@/components/Mascot';
 import { Eye as StatEye, Clock as StatClock, Loader2 as StatLoader2, AlertTriangle as StatAlertTriangle } from 'lucide-react';
 import { Paged } from '@/components/Pager';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -426,7 +427,7 @@ function Calendar({ jobs, covers, run, busy }: { jobs: Job[]; covers: Covers; ru
             })}
             {shown.length === 0 && (
               <li className="col-span-2 rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center">
-                <Search className="mx-auto size-6 text-slate-400" />
+                <Mascot pose="meditate" className="mx-auto h-32" />
                 <p className="mt-2 text-sm font-semibold text-[#10231B]">{pool.length === 0 ? 'ไม่มีบทความที่รอตั้งวัน' : 'ไม่พบบทความที่ตรงกัน'}</p>
                 {pool.length > 0 && <button type="button" onClick={() => { setQ(''); setFilter('all'); }} className="mt-2 text-sm font-semibold text-emerald-800 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-600">ล้างการค้นหา</button>}
               </li>
@@ -610,7 +611,7 @@ export default function Autoblog() {
   return (
     <AppLayout user={user}>
       <div className="space-y-6 pb-20 text-[#10231B]">
-        <PageHeader mascot="gear" title="เผยแพร่" hint="เลือกบทความจากรูปปก วางลงปฏิทิน ระบบเขียนและส่งขึ้นเว็บตามวันที่ตั้ง">
+        <PageHeader mascot="rocket" title="เผยแพร่" hint="เลือกบทความจากรูปปก วางลงปฏิทิน ระบบเขียนและส่งขึ้นเว็บตามวันที่ตั้ง">
           <button className={primary} onClick={() => setAdding(true)} disabled={!workspaceId}><Plus className="size-4" /> เพิ่มบทความ</button>
         </PageHeader>
 

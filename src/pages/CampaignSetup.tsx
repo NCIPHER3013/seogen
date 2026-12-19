@@ -1,4 +1,5 @@
 // Replace all of App default export with CampaignSetup default export + wrap Link to dashboard logic
+import Mascot from '@/components/Mascot';
 import { KeyRound as TabKeyRoundIcon, History as TabHistoryIcon, Send as TabSendIcon, Settings2 as TabSettings2Icon } from 'lucide-react';
 import { Paged } from '@/components/Pager';
 import React, { useState, useEffect } from 'react';
@@ -1010,6 +1011,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                     <Button className="h-10" onClick={() => setCheckingIds(selectedInputIds)}><Sparkles className="w-4 h-4" /> สร้างบทความที่เลือก</Button>
                   </div>
                 )}
+                <Mascot pose="beanbag" className="mx-auto mt-6 h-36 sm:h-40" />
               </TabsContent>
 
               {/* Tab: Configuration */}

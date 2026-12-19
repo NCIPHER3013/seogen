@@ -1,4 +1,5 @@
 // ข้อมูลธุรกิจ: /knowledge = รายการเว็บ (หนึ่งเว็บ = หนึ่งไฟล์ มีคะแนนของตัวเอง) · /knowledge/:siteId = แดชบอร์ดของเว็บนั้น
+import Mascot from '@/components/Mascot';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2, Plus, X } from 'lucide-react';
@@ -339,10 +340,13 @@ export default function Knowledge() {
         ) : (
           <>
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-4">
+                <Mascot pose="reading" className="size-20 shrink-0 sm:size-28" />
+                <div className="min-w-0">
                 <p className="mb-1.5 inline-flex h-6 items-center gap-1.5 rounded-full bg-white px-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200"><span className="size-1.5 rounded-full bg-[#0B8A62]" />{project.name}</p>
                 <h1 className="text-2xl font-bold text-[#10231B]">ข้อมูลธุรกิจ</h1>
                 <p className="mt-1 max-w-2xl text-sm text-slate-600">หนึ่งเว็บ = หนึ่งไฟล์ข้อมูล มีคะแนนของตัวเอง กดการ์ดเพื่อกลับมาดูและแก้ได้ตลอด</p>
+              </div>
               </div>
               <button type="button" onClick={() => setAddOpen(true)} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0B8A62] px-5 text-sm font-semibold text-white hover:bg-[#097552] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"><Plus className="size-4" />เพิ่มเว็บ</button>
             </header>

@@ -1,9 +1,9 @@
 import { StrictMode, Suspense, lazy } from 'react';
+import Mascot from '@/components/Mascot';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ProjectProvider } from './lib/project';
 import { NeedBrand } from './components/ProjectFlow';
-import { Loader2 } from 'lucide-react';
 import './index.css';
 
 // แต่ละหน้าโหลดโค้ดของตัวเองตอนเปิดเท่านั้น เปิดเว็บครั้งแรกจึงเร็ว
@@ -30,7 +30,7 @@ window.addEventListener('vite:preloadError', () => window.location.reload());
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin" aria-label="กำลังโหลด" /></div>}>
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><div role="status" aria-label="กำลังโหลด"><Mascot pose="run" className="size-28" /></div></div>}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<AuthPage />} />

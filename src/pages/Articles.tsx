@@ -184,9 +184,12 @@ export default function Articles() {
     <AppLayout user={user}>
       <div className="space-y-8 pb-28">
         <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+          <div className="flex min-w-0 items-center gap-4">
+            <Mascot pose="heart" className="size-20 shrink-0 sm:size-28" />
+            <div>
             <h1 className="text-2xl font-bold text-[#10231B]">บทความ</h1>
             <p className="mt-1.5 text-base text-slate-600">บทความทั้งหมดของโปรเจ็กต์ {project.name} เลือกแล้วส่งขึ้นเว็บได้เลย</p>
+          </div>
           </div>
           {!none && <Link to="/campaign/new" className={primary}><Plus className="size-4" />เขียนบทความใหม่</Link>}
         </header>
@@ -215,7 +218,7 @@ export default function Articles() {
               ] as const).map(([k, v, Icon, tint]) => (
                 <div key={k} className={`${panel} flex items-center gap-3 p-4`}>
                   <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tint}`}><Icon className="size-5" /></span>
-                  <div className="min-w-0"><dt className="truncate text-xs text-slate-500 sm:text-sm">{k}</dt><dd className="text-2xl font-bold tabular-nums text-[#10231B]">{v}</dd></div>
+                  <div className="min-w-0"><dt className="text-xs leading-snug text-slate-500 sm:text-sm">{k}</dt><dd className="text-2xl font-bold tabular-nums text-[#10231B]">{v}</dd></div>
                 </div>
               ))}
             </dl>
@@ -287,6 +290,7 @@ export default function Articles() {
 
               <Pager p={pager} className="border-t border-slate-100" />
             </div>
+            <Mascot pose="lounge" className="ml-auto h-32 sm:h-40" />
           </>
         )}
       </div>

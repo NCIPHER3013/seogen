@@ -1,4 +1,5 @@
 // หน้าแดชบอร์ดระหว่างสแกน: เข้ามาดูความคืบหน้าได้ทันที ไม่ต้องรออยู่หน้ารายการ
+import Mascot from '@/components/Mascot';
 import { ArrowLeft, Check, Clock, Loader2, RotateCcw, X } from 'lucide-react';
 import SiteLogo from './SiteLogo';
 import { TOPICS } from './model';
@@ -19,6 +20,7 @@ export default function ScanView({ name, url, kind, elapsed, error, onBack, onCa
         <button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-600"><ArrowLeft className="size-4" />เว็บทั้งหมด</button>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
+            <Mascot pose="search" className="hidden size-24 shrink-0 sm:block" />
             <SiteLogo kind={kind} url={url} name={name} size={52} />
             <div className="min-w-0">
               <h1 className="truncate text-2xl font-bold text-[#10231B]">{name}</h1>
