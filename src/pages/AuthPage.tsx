@@ -39,6 +39,17 @@ export default function AuthPage() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
+  const forgotPassword = async () => {
+    setError(null);
+    setMessage(null);
+    if (!email.trim()) return setError('ใส่อีเมลก่อน แล้วกด "ลืมรหัสผ่าน" อีกครั้ง');
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+    setLoading(false);
+    if (error) setError('ส่งอีเมลไม่สำเร็จ รอสักครู่แล้วลองใหม่');
+    else setMessage(`ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่ ${email.trim()} แล้ว`);
+  };
+
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -54,20 +65,25 @@ export default function AuthPage() {
         }
         const { error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
-        setMessage('Check your email for the confirmation link.');
+        setMessage(`ส่งอีเมลยืนยันไปที่ ${email} แล้ว กดลิงก์ในอีเมลเพื่อเริ่มใช้งาน (ไม่เจอให้ดูในกล่องสแปม)`);
       } else if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       } else if (mode === 'magic') {
         const { error } = await supabase.auth.signInWithOtp({ email });
         if (error) throw error;
-        setMessage('Check your email for the magic link.');
+        setMessage(`ส่งลิงก์เข้าสู่ระบบไปที่ ${email} แล้ว`);
       }
     } catch (err: any) {
       if (err.message === 'Failed to fetch') {
         setError('ไม่สามารถเชื่อมต่อฐานข้อมูลได้ (Supabase ปลายทางไม่ถูกต้อง หรืออินเทอร์เน็ตมีปัญหา)');
       } else {
-        setError(err.message);
+        const known: Record<string, string> = {
+          'Invalid login credentials': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+          'Email not confirmed': 'ยังไม่ได้ยืนยันอีเมล กดลิงก์ในอีเมลที่เราส่งให้ก่อน',
+          'User already registered': 'อีเมลนี้สมัครไว้แล้ว ลองเข้าสู่ระบบ',
+        };
+        setError(known[err.message] || err.message);
       }
     } finally {
       setLoading(false);
@@ -167,6 +183,7 @@ export default function AuthPage() {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <Label htmlFor="password" className="font-semibold text-slate-700">รหัสผ่าน (Password)</Label>
+                    {mode === 'login' && <button type="button" onClick={forgotPassword} disabled={loading} className="text-sm font-semibold text-emerald-700 hover:underline">ลืมรหัสผ่าน</button>}
                   </div>
                   <div className="relative">
                     <Lock className="w-5 h-5 absolute left-4 top-3 text-slate-400" />

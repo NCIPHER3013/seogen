@@ -6,6 +6,7 @@ import { listSites, type Site } from '@/lib/wordpress';
 import { addJobs, bkkDate, fromBkk, MODE_LABEL, type Mode } from '@/lib/autoblog';
 import type { PlanItem } from '@/lib/topicalCampaign';
 import { field, label, primary, quiet } from '@/lib/ui';
+import { useProjectState } from '@/lib/project';
 
 export default function ScheduleBranch({ branch, workspaceId, campaignId, onClose }: {
   branch: { label: string; items: PlanItem[] } | null;
@@ -14,7 +15,7 @@ export default function ScheduleBranch({ branch, workspaceId, campaignId, onClos
   onClose: () => void;
 }) {
   const [sites, setSites] = useState<Site[]>([]);
-  const [siteId, setSiteId] = useState('');
+  const [siteId, setSiteId] = useState(useProjectState()?.project?.site_id || '');
   const [mode, setMode] = useState<Mode>('review');
   const [date, setDate] = useState(() => bkkDate(Date.now() + 86400000));
   const [time, setTime] = useState('09:00');

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ข้อมูลธุรกิจ — เลือกดีไซน์</title><link rel="stylesheet" href="shared.css">
+<style>
+body{padding:36px 22px 60px}.w{max-width:1100px;margin:0 auto}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
+.o{padding:26px;display:flex;flex-direction:column;gap:12px}
+.o h2{margin:0;font-size:20px}.o ol{margin:0;padding-left:20px;color:var(--ink)}.o li{margin:3px 0}
+.o p{margin:0;color:var(--mut)}.o .for{margin-top:auto}
+table{width:100%;border-collapse:collapse;margin-top:26px;background:#fff;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+td,th{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#F2F7F4}
+@media(max-width:820px){.g{grid-template-columns:1fr}}
+</style></head><body><div class="w">
+<h1>หน้า "ข้อมูลธุรกิจ" 3 แบบให้เลือก</h1>
+<p class="sub">ทุกแบบใช้ข้อมูล 6 เรื่องเดิม (ชื่อ, สินค้าหลัก, สินค้ารอง, ราคา, จุดแข็ง, ติดต่อ) กดทดลองใช้ได้จริงในแต่ละแบบ ข้อมูลเป็นของจำลอง</p>
+<div class="g">
+ <article class="card o"><span class="chip">แบบ A</span><h2>ถามทีละเรื่อง</h2><p>เหมือนมีคนสัมภาษณ์ ตอบทีละข้อ AI เติมคำตอบที่เจอให้แล้วกด "ถูกต้อง"</p>
+  <ol><li>เลือกวิธี: สแกนเว็บ / PDF / ตอบเอง</li><li>AI อ่านแล้วเสนอคำตอบ</li><li>ตรวจทีละข้อ: ถูกต้อง / แก้ / ข้าม</li><li>สรุปทั้งหมด แล้วไปเชื่อมเว็บ</li></ol>
+  <p class="for"><b>เหมาะกับ</b> ลูกค้าใหม่ที่ไม่คุ้นระบบ</p><a class="btn pri" href="knowledge-a.html">ลองแบบ A</a></article>
+ <article class="card o"><span class="chip">แบบ B</span><h2>สแกนแล้วตรวจรวด</h2><p>วางลิงก์เดียว ได้ร่างครบทั้ง 6 เรื่องในหน้าเดียว ตรวจ ติ๊ก แล้วบันทึกทีเดียว</p>
+  <ol><li>วางลิงก์เว็บหรือ PDF</li><li>ดูความคืบหน้าการอ่าน</li><li>ตรวจการ์ดทั้ง 6 (ช่องที่ไม่เจอจะเด่นเป็นสีส้ม)</li><li>ยืนยันแล้วเลือกขั้นต่อไป</li></ol>
+  <p class="for"><b>เหมาะกับ</b> คนที่อยากเสร็จเร็ว มีเว็บอยู่แล้ว</p><a class="btn pri" href="knowledge-b.html">ลองแบบ B</a></article>
+ <article class="card o"><span class="chip">แบบ C</span><h2>แฟ้มข้อมูล</h2><p>หน้าทำงานถาวร 3 แผง รายการหัวข้อ ตัวแก้ และแหล่งข้อมูลกับคู่แข่ง</p>
+  <ol><li>ดูว่าแต่ละเรื่องครบหรือยัง (วงกลมความครบ)</li><li>เลือกหัวข้อ แก้ บันทึก</li><li>เห็นทันทีว่า AI จะอ่านข้อความอะไร</li><li>เพิ่มแหล่งข้อมูล / สแกนคู่แข่ง ในหน้าเดียว</li></ol>
+  <p class="for"><b>เหมาะกับ</b> คนที่กลับมาแก้ประจำ หรือดูแลหลายโปรเจ็กต์</p><a class="btn pri" href="knowledge-c.html">ลองแบบ C</a></article>
+</div>
+<table><tr><th></th><th>A ถามทีละเรื่อง</th><th>B สแกนแล้วตรวจรวด</th><th>C แฟ้มข้อมูล</th></tr>
+<tr><td><b>ความเร็วครั้งแรก</b></td><td>ปานกลาง (6 ข้อ)</td><td>เร็วสุด</td><td>ช้าสุด ต้องเลือกเองเยอะ</td></tr>
+<tr><td><b>ป้องกันลูกค้างง</b></td><td>ดีสุด ทีละข้อ</td><td>ดี มีขั้นตอนชัด</td><td>ปานกลาง เห็นทุกอย่างพร้อมกัน</td></tr>
+<tr><td><b>กลับมาแก้ทีหลัง</b></td><td>ต้องเข้าผ่านหน้าสรุป</td><td>ต้องสแกนซ้ำหรือกรอกเอง</td><td>ดีสุด</td></tr>
+<tr><td><b>ทำเพิ่มจากของเดิม</b></td><td>มาก ต้องสร้างขั้นตอนใหม่</td><td>ปานกลาง</td><td>น้อย ใกล้หน้าปัจจุบันที่สุด</td></tr></table>
+<p class="sub" style="margin-top:18px">ผสมได้ เช่น ใช้ B ตอนสร้างโปรเจ็กต์ครั้งแรก แล้วใช้ C เป็นหน้าถาวรหลังจากนั้น (ผมแนะนำแบบนี้)</p>
+</div></body></html>

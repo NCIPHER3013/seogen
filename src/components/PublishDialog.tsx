@@ -7,6 +7,7 @@ import {
   checkSite, getWorkspaceId, listPublications, listSites, publishArticle, STATUS_LABEL, uploadLocalImages,
   type Publication, type Site,
 } from '@/lib/wordpress';
+import { useProjectState } from '@/lib/project';
 
 interface Props {
   /** ว่าง = ปิดกล่อง */
@@ -25,6 +26,7 @@ type Result = { state: 'waiting' | 'sending' | 'ok' | 'error'; url?: string; sta
 export default function PublishDialog({ articles, onClose, beforePublish }: Props) {
   const key = articles.map(a => a.id).join(',');
   const bulk = articles.length > 1;
+  const projectSite = useProjectState()?.project?.site_id;
   const [results, setResults] = useState<Record<string, Result>>({});
   const [gapDays, setGapDays] = useState(1);
   const stop = useRef(false);
@@ -51,7 +53,7 @@ export default function PublishDialog({ articles, onClose, beforePublish }: Prop
         const [list, history] = await Promise.all([listSites(workspaceId), listPublications(workspaceId, articles.map(a => a.id))]);
         setSites(list);
         setPublications(history);
-        setSiteId(current => list.some(s => s.id === current) ? current : list[0]?.id || '');
+        setSiteId(current => list.some(s => s.id === current) ? current : list.find(s => s.id === projectSite)?.id || list[0]?.id || '');
       } catch (e: any) {
         setSites([]);
         setError(e.message);
@@ -183,7 +185,7 @@ export default function PublishDialog({ articles, onClose, beforePublish }: Prop
           </div>
         ) : sites.length === 0 ? (
           <div className="space-y-3 py-2 text-sm text-slate-600">
-            {error ? <p className="text-red-600">{error}</p> : <p>ยังไม่มีเว็บไซต์ที่เชื่อมไว้</p>}
+            {error ? <p className="text-red-600">{error}</p> : <p>ยังไม่มีเว็บไซต์ที่เชื่อมไว้ เชื่อมก่อน หรือดาวน์โหลดเป็นไฟล์ Word จากหน้าแก้บทความแล้วโพสต์เอง</p>}
             <Link to="/sites" className="inline-flex h-10 items-center rounded-lg bg-[#0B8A62] px-4 font-semibold text-white hover:bg-[#097552]">เชื่อมเว็บ WordPress</Link>
           </div>
         ) : (

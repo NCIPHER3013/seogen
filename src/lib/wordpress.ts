@@ -23,7 +23,7 @@ export interface Publication {
   scheduled_for: string | null;
   error: string | null;
   updated_at: string;
-  articles?: { title: string } | null;
+  articles?: { title: string; campaign_id?: string | null } | null;
 }
 
 export const STATUS_LABEL: Record<string, string> = { draft: 'ฉบับร่าง', publish: 'เผยแพร่แล้ว', future: 'ตั้งเวลาไว้' };
@@ -43,7 +43,7 @@ export async function listSites(workspaceId: string): Promise<Site[]> {
 }
 
 export async function listPublications(workspaceId: string, articleIds?: string[]): Promise<Publication[]> {
-  let query = supabase.from('article_publications').select('*, articles(title)')
+  let query = supabase.from('article_publications').select('*, articles(title, campaign_id)')
     .eq('workspace_id', workspaceId).order('updated_at', { ascending: false }).limit(articleIds ? 500 : 100);
   if (articleIds) query = query.in('article_id', articleIds);
   const { data, error } = await query;

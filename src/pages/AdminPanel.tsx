@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Paged } from '@/components/Pager';
 import { apiFetch } from '@/lib/api';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -413,6 +414,7 @@ export default function AdminPanel() {
                 ) : users.length === 0 ? (
                   <div className="text-center py-12 text-slate-500">ยังไม่มีผู้ใช้</div>
                 ) : (
+                  <Paged items={users}>{rows => (
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -426,7 +428,7 @@ export default function AdminPanel() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {users.map(u => (
+                      {rows.map(u => (
                         <TableRow key={u.id}>
                           <TableCell className="font-medium">{u.email}</TableCell>
                           <TableCell className="text-center">
@@ -451,6 +453,7 @@ export default function AdminPanel() {
                       ))}
                     </TableBody>
                   </Table>
+                  )}</Paged>
                 )}
                 </CardContent>
               </Card>

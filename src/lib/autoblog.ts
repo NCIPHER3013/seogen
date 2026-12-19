@@ -6,6 +6,7 @@ export type Mode = 'review' | 'draft' | 'publish';
 export type JobStatus = 'pending' | 'running' | 'needs_review' | 'done' | 'failed';
 
 export interface Job {
+  campaign_id?: string | null;
   id: string;
   autoblog_id: string | null;
   site_id: string | null;
@@ -21,6 +22,7 @@ export interface Job {
 }
 
 export interface Autoblog {
+  campaign_id?: string | null;
   id: string;
   name: string;
   source: 'keywords' | 'rss';

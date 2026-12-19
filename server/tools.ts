@@ -2,7 +2,9 @@
 import type { Express } from 'express';
 import type { ArticleEnv } from '../src/services/articleCore';
 import { fetchSitePages, insertLinks, linkPrompt, parseJson, pickPages, removeBadLinks, type Page } from './linking';
-import { auditSite } from './audit';
+import { auditSite, sitemapUrls } from './audit';
+import { isPrivateOrUnsafeUrl } from './urlSafety';
+import { profileFromText, profileFromUrl } from './brandProfile';
 import { checkMentions, keywordIdeas, metaDescription, sendWebhook, summarizeBrand, competitorSummary, testWebhook } from './extras';
 import type { Connection } from './wordpress';
 
@@ -115,18 +117,26 @@ ${input.content.replace(/!\[[^\]]*\]\([^)]*\)/g, '').slice(0, 8000)}`);
       return { pages: (await sitePages(site, true)).length };
     }));
     app.post('/api/tools/audit', handle(async req => {
+      if (req.body?.url) {
+        const url = String(req.body.url);
+        if (url.length > 500 || isPrivateOrUnsafeUrl(url)) throw Object.assign(new Error('ใส่ที่อยู่เว็บสาธารณะ เช่น https://example.com'), { status: 400 });
+        return auditSite([url, ...await sitemapUrls(url, fetcher)], fetcher);
+      }
       const site = await findSite(req.user.id, req.body?.siteId, ['owner', 'admin', 'editor']);
       const pages = await sitePages(site, true);
       return auditSite([site.url, ...pages.map(p => p.url)], fetcher);
     }));
     app.post('/api/tools/summarize', handle(async req => ({ summary: await summarizeBrand(ask, req.body?.text) })));
+    app.post('/api/tools/brand-profile', handle(async req => ({
+      profile: req.body?.url ? await profileFromUrl(ask, String(req.body.url), fetcher) : await profileFromText(ask, req.body?.text),
+    })));
     app.post('/api/tools/competitor', handle(async req => ({ summary: await competitorSummary(ask, req.body?.text, req.body?.ours) })));
     app.post('/api/tools/meta', handle(async req => ({ description: await metaDescription(ask, req.body || {}) })));
     app.post('/api/tools/webhook-test', handle(async req => {
       await testWebhook(String(req.body?.url || ''), fetcher);
       return { ok: true };
     }));
-    app.post('/api/tools/ideas', handle(async req => ({ ideas: await keywordIdeas(ask, req.body?.seed) })));
+    app.post('/api/tools/ideas', handle(async req => ({ ideas: await keywordIdeas(ask, req.body?.seed, req.body?.context) })));
     app.post('/api/tools/mentions', handle(async req => ({ results: await checkMentions(ask, req.body?.brand, req.body?.questions) })));
     app.post('/api/tools/webhook', handle(async req => {
       const article = must(await db.from('articles').select('id, title, content, keyword')

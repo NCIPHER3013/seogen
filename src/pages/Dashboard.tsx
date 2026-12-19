@@ -8,13 +8,19 @@ import DotGrid from '@/components/DotGrid';
 import TiltCard from '@/components/TiltCard';
 import { CountUp, SpotlightCard, Reveal, StarBorder, ShinyText, Magnet } from '@/components/ReactBitsKit';
 import { fetchUserArticles, Article } from '@/lib/articles';
+import { inProject, useProject } from '@/lib/project';
+import { listSites } from '@/lib/wordpress';
+import { useBrandReady } from '@/components/ProjectFlow';
 import AppLayout from '@/components/AppLayout';
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState<any>(null);
+  const { project } = useProject();
+  const brandReady = useBrandReady();
+  const hasSite = !!project.site_id;
   const [recent, setRecent] = useState<Article[]>([]);
-  const [stats, setStats] = useState({ total: 0, completed: 0 });
+  const [stats, setStats] = useState({ total: 0, completed: 0, published: 0 });
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user }, error }) => {
@@ -39,7 +45,8 @@ export default function Dashboard() {
     try {
       const dbArticles = await fetchUserArticles();
       let localArticles: Article[] = [];
-      const localData = localStorage.getItem(`campaign_config_${uid}_generatedArticles`);
+      // บทความเก่าในเครื่องเป็นของโปรเจ็กต์แรก
+      const localData = project.is_default ? localStorage.getItem(`campaign_config_${uid}_generatedArticles`) : null;
       if (localData) {
         const parsed = JSON.parse(localData);
         if (Array.isArray(parsed)) {
@@ -56,7 +63,7 @@ export default function Dashboard() {
         }
       }
 
-      const merged = [...dbArticles];
+      const merged = dbArticles.filter(a => inProject(a.campaign_id, project));
       localArticles.forEach(la => {
         if (!merged.find(da => da.id === la.id)) {
           merged.push(la);
@@ -66,7 +73,8 @@ export default function Dashboard() {
       setRecent([...merged].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 5));
       setStats({
         total: merged.length,
-        completed: merged.filter(a => a.status === 'Completed' || a.status === 'Published').length
+        completed: merged.filter(a => a.status === 'Completed' || a.status === 'Published').length,
+        published: merged.filter(a => a.status === 'Published').length
       });
     } catch (e) {
       console.error('Failed to load stats', e);
@@ -75,10 +83,13 @@ export default function Dashboard() {
 
   const name = user?.email?.split('@')[0] || 'คุณ';
   const steps = [
-    { done: true, label: 'เข้าสู่ระบบ', to: '/dashboard' },
-    { done: stats.total > 0, label: 'สร้างแคมเปญและเจนบทความแรก', to: '/campaign/new' },
-    { done: stats.completed > 0, label: 'เปิดบทความและส่งออก Word', to: '/articles' },
-  ];
+    { done: !!brandReady, label: 'ใส่ข้อมูลธุรกิจ', to: '/knowledge' },
+    { done: hasSite, label: 'เชื่อมเว็บไซต์', to: '/sites' },
+    { done: false, optional: true, label: 'ตรวจสุขภาพเว็บ', to: '/audit' },
+    { done: stats.total > 0, label: 'วางแผนและเขียนบทความแรก', to: '/topical-map' },
+    { done: stats.published > 0, label: 'เผยแพร่บทความ', to: '/articles' },
+  ].filter(x => !x.optional);
+  const nextStep = steps.find(x => !x.done);
   const doneCount = steps.filter(x => x.done).length;
   const fmt = (d: string) => new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 
@@ -92,14 +103,14 @@ export default function Dashboard() {
           <div className="relative pointer-events-none [&_a]:pointer-events-auto">
           <p className="text-sm font-medium text-white/80 mb-3">สวัสดี {name}</p>
           <h1 className="font-heading text-3xl sm:text-4xl font-bold tracking-tight leading-[1.25] mb-4 max-w-xl">
-            วันนี้อยากเขียนบทความเรื่องอะไร
+            {project.name}
           </h1>
-          <p className="text-base text-white/85 mb-7 max-w-lg">ใส่คีย์เวิร์ดครั้งเดียว ระบบร่างบทความพร้อมภาพให้ทั้งชุด</p>
+          <p className="text-base text-white/85 mb-7 max-w-lg">{nextStep ? `ขั้นต่อไป: ${nextStep.label}` : 'ตั้งค่าครบแล้ว เขียนและเผยแพร่ต่อได้เลย'}</p>
           <div className="flex flex-wrap gap-3">
-            <Magnet><StarBorder color="#ffffff"><Link to="/campaign/new" className="inline-flex h-12 items-center gap-2 rounded-[0.6rem] bg-white px-6 text-base font-semibold text-[#0B6B4C] hover:bg-[#E6F4EE] transition-colors">
-              <Plus className="size-5" /> <span className="rb-shiny [--shine-base:#0B6B4C] [--shine-hi:#34d399]">สร้างแคมเปญใหม่</span>
+            <Magnet><StarBorder color="#ffffff"><Link to={nextStep?.to || '/campaign/new'} className="inline-flex h-12 w-52 items-center justify-center gap-2 rounded-[0.6rem] bg-white px-6 text-base font-semibold text-[#0B6B4C] hover:bg-[#E6F4EE] transition-colors">
+              <Plus className="size-5" /> <span className="rb-shiny [--shine-base:#0B6B4C] [--shine-hi:#34d399]">{nextStep ? 'ทำขั้นต่อไป' : 'เขียนบทความ'}</span>
             </Link></StarBorder></Magnet>
-            <Link to="/articles" className="inline-flex h-12 items-center gap-2 rounded-lg px-5 text-base font-semibold text-white border border-white/40 hover:bg-white/10 transition-colors">
+            <Link to="/articles" className="inline-flex h-12 w-52 items-center justify-center gap-2 rounded-lg px-5 text-base font-semibold text-white border border-white/40 hover:bg-white/10 transition-colors">
               ดูบทความทั้งหมด <ArrowRight className="size-4" />
             </Link>
           </div>
@@ -112,19 +123,19 @@ export default function Dashboard() {
             { label: 'บทความทั้งหมด', value: stats.total, icon: BarChart3, tone: 'bg-[#E6F4EE] text-[#0B6B4C]' },
             { label: 'สร้างสำเร็จ', value: stats.completed, icon: CheckCircle2, tone: 'bg-[#E6F4EE] text-[#0B6B4C]' },
           ].map(c => (
-            <TiltCard key={c.label} max={5} className="plate rounded-3xl p-6 flex items-center justify-between">
+            <TiltCard key={c.label} max={5} className="plate rounded-3xl p-4 sm:p-6 flex items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-medium text-slate-500">{c.label}</p>
-                <p className="mt-1 text-5xl font-heading font-bold text-slate-900"><CountUp to={c.value} /></p>
+                <p className="whitespace-nowrap text-xs sm:text-sm font-medium text-slate-500">{c.label}</p>
+                <p className="mt-1 text-4xl sm:text-5xl font-heading font-bold text-slate-900"><CountUp to={c.value} /></p>
               </div>
-              <span className={`size-12 rounded-2xl flex items-center justify-center ${c.tone}`}><c.icon className="size-5" /></span>
+              <span className={`size-10 sm:size-12 shrink-0 rounded-2xl flex items-center justify-center ${c.tone}`}><c.icon className="size-5" /></span>
             </TiltCard>
           ))}
         </section>
 
         {/* ทางลัด */}
         {[
-          { to: '/campaign/new', icon: Plus, title: 'สร้างแคมเปญ', desc: 'ใส่คีย์เวิร์ดแล้วเจนบทความเป็นชุด', grad: 'bg-[#E6F4EE] text-[#0B6B4C]' },
+          { to: '/campaign/new', icon: Plus, title: 'สร้างบทความ', desc: 'ใส่คีย์เวิร์ดแล้วเขียนเป็นชุด', grad: 'bg-[#E6F4EE] text-[#0B6B4C]' },
           { to: '/articles', icon: FileText, title: 'บทความของฉัน', desc: 'ดู แก้ไข และส่งออก Word', grad: 'bg-[#E6F4EE] text-[#0B6B4C]' },
           { to: '/topical-map', icon: Map, title: 'Topical Map', desc: 'วางแผนหัวข้อทั้งเว็บไซต์', grad: 'bg-[#E6F4EE] text-[#0B6B4C]' },
         ].map(t => (
@@ -153,8 +164,8 @@ export default function Dashboard() {
             <div className="well rounded-2xl text-center py-12 px-4">
               <Mascot pose="think" className="mx-auto mb-3 h-32" />
               <h3 className="text-lg font-semibold text-slate-900 mb-1">ยังไม่มีบทความ</h3>
-              <p className="text-slate-500 mb-6">สร้างแคมเปญแรกเพื่อให้ AI เริ่มร่างบทความ</p>
-              <Link to="/campaign/new" className={buttonVariants({ size: 'lg' })}><Plus className="size-5" /> เริ่มสร้างแคมเปญ</Link>
+              <p className="text-slate-500 mb-6">เพิ่มคีย์เวิร์ดในหน้าสร้างบทความเพื่อให้ AI เริ่มร่าง</p>
+              <Link to="/campaign/new" className={buttonVariants({ size: 'lg' })}><Plus className="size-5" /> ไปสร้างบทความ</Link>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">

@@ -581,6 +581,7 @@ export async function generateArticleWith(
     linksPerH2?: number;
     autoExternalLinks?: boolean;
     autoYoutube?: boolean;
+    imageStyle?: string;
     customApiKey?: string;
     customOpenAiApiKey?: string;
     textApiModel?: string;
@@ -655,7 +656,7 @@ STRUCTURE RULES:
 ${config.outline && config.outline.length > 0 ? `OUTLINE STRUCTURE (MUST FOLLOW EXACTLY, IN THIS ORDER; "##" = H2 main section, "###" = H3 sub-section under the previous H2):\n${config.outline.map(o => o.startsWith('### ') ? o : `## ${o}`).join('\n')}\n` : ''}
 ${config.keyTakeaways !== false ? `- Include a "${isThai ? 'สรุปประเด็นสำคัญ' : 'Key Takeaways'}" bulleted list at the beginning (after the H1 and intro).` : ''}
 ${config.aeo !== false ? `- Answer-engine readiness (AEO/AIO): phrase most H2 headings as the questions people actually ask, open each of those sections with a direct 1-2 sentence answer that makes sense on its own, then explain. Name the brand, product and place explicitly instead of "we" or "it" in those answer sentences.` : ''}
-${config.cta ? `- Add a Call-to-Action (CTA) section with an H3 pointing to this URL: ${config.cta}` : ''}
+${config.cta ? `- Add a Call-to-Action (CTA) section with an H3 inviting the reader to get in touch, using this link or message exactly: ${config.cta}` : ''}
 ${config.conclusion !== false ? `- Always end with a "${isThai ? 'บทสรุป' : 'Conclusion'}" section as the last H2.` : ''}
 ${config.faqs !== false ? `- Add a "${isThai ? 'คำถามที่พบบ่อย' : 'Frequently Asked Questions'}" (FAQs) section after the conclusion.` : ''}
 
@@ -666,8 +667,10 @@ ${config.excludeSources && config.excludeSources.length > 0 ? `DO NOT MENTION OR
 ${config.includeLinks && config.includeLinks.length > 0 || config.sitemaps && config.sitemaps.length > 0 ? `INTERNAL / EXTERNAL LINKS TO DISTRIBUTE:
 ${config.sitemaps && config.sitemaps.length > 0 ? `Sitemaps:\n- ${config.sitemaps.join('\n- ')}\n` : ''}${config.includeLinks && config.includeLinks.length > 0 ? `Links to insert naturally:\n- ${config.includeLinks.join('\n- ')}\n` : ''}
 Distribute roughly ${config.linksPerH2 ?? 2} links per H2 section.` : ''}
+${config.autoExternalLinks ? '- Where it helps the reader, cite well-known authoritative sources by linking to their homepage only. Never invent a deep URL.' : ''}
 
 IMAGE INSTRUCTIONS:
+${config.imageStyle && config.imageStyle !== 'realistic' ? `Every image prompt must use this visual style (written in English): ${config.imageStyle}.` : ''}
 CRITICAL IMAGE MARKER RULES (read carefully to avoid errors):
 - You MUST NOT use real image URLs. You MUST use the exact placeholder format below.
 - The image placeholder format MUST be exactly: ![Alt Text]([GEMINI_IMAGE_PROMPT: <english prompt here> | <aspect-ratio>])

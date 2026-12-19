@@ -13,6 +13,7 @@ export interface Article {
   keyword?: string;
   language?: string;
   config_snapshot?: Record<string, any> | null;
+  campaign_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -44,7 +45,7 @@ export async function fetchUserArticles(): Promise<Article[]> {
 export async function fetchArticleList(userId: string): Promise<Article[]> {
   const { data, error } = await supabase
     .from('articles')
-    .select('id, user_id, title, status, seo_score, keyword, language, created_at, updated_at')
+    .select('id, user_id, campaign_id, title, status, seo_score, keyword, language, created_at, updated_at')
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
   if (error) throw new Error('โหลดบทความไม่สำเร็จ');

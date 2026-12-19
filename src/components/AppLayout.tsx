@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import Mascot from '@/components/Mascot';
+import { DESIGNS } from '@/pages/design/registry';
 import { BarChart3, BookOpen, KeyRound, CalendarClock, FileText, Globe, LayoutDashboard, LogOut, Map, Menu, Plus, ScanSearch, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAdmin } from '@/hooks/useAdmin';
+import { useProjectState } from '@/lib/project';
 import { AnimatePresence, motion } from 'framer-motion';
 
 interface AppLayoutProps {
@@ -17,6 +19,7 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
   const [user, setUser] = useState<any>(initialUser);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { isAdmin } = useAdmin();
+  const projectState = useProjectState();
 
   useEffect(() => {
     if (!initialUser) {
@@ -110,9 +113,10 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
 
   const groups = [
     { name: '', links: [{ to: '/dashboard', icon: LayoutDashboard, label: 'ภาพรวม' }] },
-    { name: 'เขียน', links: [{ to: '/articles', icon: FileText, label: 'บทความ' }, { to: '/autoblog', icon: CalendarClock, label: 'Autoblog' }] },
-    { name: 'วางแผน', links: [{ to: '/keywords', icon: KeyRound, label: 'คีย์เวิร์ด' }, { to: '/topical-map', icon: Map, label: 'Topical Map' }, { to: '/knowledge', icon: BookOpen, label: 'ข้อมูลแบรนด์' }] },
-    { name: 'เว็บของคุณ', links: [{ to: '/sites', icon: Globe, label: 'เว็บไซต์' }, { to: '/audit', icon: ScanSearch, label: 'ตรวจเว็บ' }, { to: '/report', icon: BarChart3, label: 'รายงาน' }] },
+    { name: 'เตรียม', links: [{ to: '/knowledge', icon: BookOpen, label: 'ข้อมูลธุรกิจ' }, { to: '/sites', icon: Globe, label: 'เว็บไซต์' }, { to: '/audit', icon: ScanSearch, label: 'ตรวจเว็บ' }] },
+    { name: 'วางแผน', links: [{ to: '/topical-map', icon: Map, label: 'Topical Map' }, { to: '/keywords', icon: KeyRound, label: 'คีย์เวิร์ด' }] },
+    { name: 'เขียน', links: [{ to: '/campaign/new', icon: Plus, label: 'สร้างบทความ' }, { to: '/articles', icon: FileText, label: 'บทความ' }] },
+    { name: 'เผยแพร่', links: [{ to: '/autoblog', icon: CalendarClock, label: 'ปฏิทิน (Autoblog)' }, { to: '/report', icon: BarChart3, label: 'รายงาน' }] },
   ];
   if (isAdmin) groups.push({ name: 'ระบบ', links: [{ to: '/admin', icon: Users, label: 'แอดมิน' }] });
 
@@ -131,12 +135,22 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
   const sidebar = (
     <div className="flex h-full flex-col bg-[#0C2A1E] text-white">
       <div className="px-5 pt-5 pb-4">{brand}</div>
-      <div className="px-3">
-        <Link to="/campaign/new" onClick={close} aria-current={isActiveLink('/campaign') ? 'page' : undefined}
-          className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#12A073] text-sm font-semibold transition-colors hover:bg-[#0E8C64] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">
-          <Plus className="size-4" /> สร้างแคมเปญ
-        </Link>
-      </div>
+      {projectState?.project && (
+        <div className="space-y-1.5 px-3">
+          <label className="block px-1 text-xs text-emerald-100/60" htmlFor="project-switch">โปรเจ็กต์</label>
+          <select id="project-switch" value={projectState.project.id} disabled={!!projectState.busy} title={projectState.busy || undefined}
+            onChange={e => {
+              close();
+              if (e.target.value === 'new') navigate('/projects/new');
+              else projectState.select(e.target.value);
+            }}
+            className="h-11 w-full rounded-xl border-0 bg-white px-3 text-sm font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-300 disabled:opacity-60">
+            {projectState.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value="new">+ สร้างโปรเจ็กต์ใหม่</option>
+          </select>
+          <Link to="/project" onClick={close} className="block px-1 text-xs text-emerald-200 underline-offset-2 hover:underline">ตั้งค่าโปรเจ็กต์</Link>
+        </div>
+      )}
       <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="เมนูหลัก">
         {groups.map(group => (
           <div key={group.name} className="pt-3">
@@ -154,6 +168,21 @@ export default function AppLayout({ children, user: initialUser }: AppLayoutProp
             })}
           </div>
         ))}
+        {DESIGNS.length > 0 && <details className="mt-4 rounded-xl bg-white/5 p-1" open={location.pathname.startsWith('/design/')}>
+          <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-amber-200">ตัวอย่างดีไซน์ใหม่ (เลือกดู)</summary>
+          {DESIGNS.map(d => {
+            const at = location.pathname.startsWith(`/design/${d.id}/`) ? Number(location.pathname.split('/').pop()) : 0;
+            return (
+              <div key={d.id} className="flex items-center gap-1.5 px-3 py-1 text-sm text-emerald-50/85">
+                <span className="min-w-0 flex-1 truncate">ดีไซน์หน้า{d.label}</span>
+                {d.variants.map((_, i) => (
+                  <Link key={i} to={`/design/${d.id}/${i + 1}`} onClick={close} aria-label={`ดีไซน์หน้า${d.label} ${i + 1}`}
+                    className={`flex size-6 items-center justify-center rounded-md text-xs font-bold ${at === i + 1 ? 'bg-amber-300 text-[#0C2A1E]' : 'bg-white/10 hover:bg-white/20'}`}>{i + 1}</Link>
+                ))}
+              </div>
+            );
+          })}
+        </details>}
       </nav>
       <div className="flex items-center gap-3 border-t border-white/10 p-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold uppercase">{displayName[0]}</span>

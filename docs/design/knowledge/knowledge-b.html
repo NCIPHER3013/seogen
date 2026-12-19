@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ข้อมูลธุรกิจ — แบบ B สแกนแล้วตรวจรวด</title><link rel="stylesheet" href="shared.css">
+<style>
+.hero{background:var(--deep);color:#fff;border-radius:24px;padding:38px;margin-top:22px;position:relative;overflow:hidden}
+.hero h2{margin:0 0 4px;font-size:24px}.hero p{margin:0;color:#b6d6c7}
+.tabs{display:inline-flex;background:#ffffff1c;border-radius:999px;padding:4px;margin:20px 0 14px}
+.tabs button{border:0;background:none;color:#d9efe4;padding:8px 18px;border-radius:999px;font-weight:600}
+.tabs .on{background:#fff;color:var(--g)}
+.bar{display:flex;background:#fff;border-radius:16px;padding:8px;gap:8px;max-width:640px}
+.bar input{border:0;flex:1;min-width:0}.bar input:focus{outline:none}
+.hero img{position:absolute;right:26px;bottom:0;height:170px}
+.alt{margin-top:14px;font-size:14px;color:#b6d6c7}.alt button{color:#7ee0b8;background:none;border:0;text-decoration:underline;padding:0}
+.prog{margin-top:26px;padding:30px}
+.prog ol{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px}
+.prog li{display:flex;gap:12px;align-items:center;color:var(--mut)}
+.prog li.on::before{content:"";width:16px;height:16px;border-radius:50%;border:2.5px solid var(--g);border-right-color:transparent;animation:sp .8s linear infinite}
+.prog li.ok::before{content:"✓";color:#fff;background:var(--g);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800}
+.prog li.ok{color:var(--ink)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.rv{margin-top:24px}
+.rvh{display:flex;justify-content:space-between;gap:16px;align-items:end;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.f{padding:18px 20px;position:relative;border-radius:18px;background:#fff;border:1.5px solid var(--line)}
+.f.miss{border-color:var(--amber);background:#FFFCF5}
+.f.ok{border-color:#9ad9bf}
+.f header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.f h3{margin:0;font-size:15px}
+.f textarea{min-height:74px;border-color:transparent;background:#F5F8F6;font-size:15px}
+.f textarea:focus{background:#fff}
+.f .meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px;color:var(--mut)}
+.f label.ck{display:flex;gap:6px;align-items:center;font-weight:700;color:var(--gd);cursor:pointer}
+.f label.ck input{width:18px;height:18px;accent-color:var(--g)}
+.sticky{position:sticky;bottom:48px;margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 10px 30px #0c2a1e22}
+.okp{text-align:center;padding:42px 30px;margin-top:26px}
+.okp img{height:140px}
+.okp h2{margin:8px 0 2px}
+.next{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px;text-align:left}
+.next a{padding:16px;border:1.5px solid var(--line);border-radius:16px;text-decoration:none;background:#fff}
+.next a:hover{border-color:var(--g)}.next b{display:block}.next span{font-size:13px;color:var(--mut)}
+@media(max-width:820px){.grid,.next{grid-template-columns:1fr}.hero{padding:24px}.hero img{display:none}}
+</style></head><body>
+<div class="app"><nav class="side" id="side"></nav>
+<main><div class="wrap">
+  <h1>ข้อมูลธุรกิจของ ร้านเลเซอร์ตัวอย่าง</h1>
+  <p class="sub">ให้ AI อ่านจากเว็บของคุณ แล้วคุณแค่ตรวจว่าถูกไหม</p>
+  <div id="view"></div>
+</div></main></div>
+<div class="demo" id="demo"></div>
+<script src="chrome.js"></script>
+<script>
+const F = [
+  ['ชื่อบริษัท', 'ร้านเลเซอร์ตัวอย่าง', 98, 'หน้าแรก'],
+  ['สินค้า/บริการหลัก', 'งานยิงเลเซอร์โลโก้ งานกัดลึก และงานตัดอะคริลิกตามแบบ', 94, 'หน้าบริการ'],
+  ['สินค้า/บริการรอง', 'ออกแบบไฟล์เวกเตอร์ให้ และจัดส่งทั่วประเทศ', 71, 'หน้าบริการ'],
+  ['ราคา', '', 0, ''],
+  ['จุดแข็ง', 'ประสบการณ์ 12 ปี รับงานชิ้นเดียว รับประกันความคมชัดของงาน', 88, 'เกี่ยวกับเรา'],
+  ['ช่องทางติดต่อ', 'LINE @lasersample · โทร 02-000-0000', 95, 'ท้ายหน้าเว็บ'],
+];
+const $ = id => document.getElementById(id);
+let tab = 'web';
+function source() {
+  $('view').innerHTML = `<section class="hero"><h2>เริ่มจากสิ่งที่คุณมีอยู่แล้ว</h2><p>ไม่ต้องกรอกฟอร์มยาว วางลิงก์เดียว ประมาณ 30 วินาทีได้ร่างคำตอบครบ 6 เรื่อง</p>
+   <div class="tabs" role="tablist"><button class="${tab === 'web' ? 'on' : ''}" data-t="web">จากเว็บ</button><button class="${tab === 'pdf' ? 'on' : ''}" data-t="pdf">จาก PDF</button></div>
+   <div class="bar">${tab === 'web' ? '<input id="u" aria-label="ที่อยู่เว็บ" value="https://example-laser.co.th">' : '<input aria-label="ไฟล์ PDF" value="โบรชัวร์บริการ.pdf" readonly>'}<button class="btn pri" id="go">${tab === 'web' ? 'สแกนเว็บ' : 'อ่านไฟล์'}</button></div>
+   <p class="alt">ยังไม่มีเว็บหรือไฟล์? <button id="manual">กรอกเองทีละช่อง</button></p><img src="/mascot/search.webp" alt=""></section>`;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; source(); });
+  $('go').onclick = scan; $('manual').onclick = () => review(true);
+}
+function scan() {
+  const s = ['เปิดหน้าเว็บ', 'อ่านหน้าบริการและราคา', 'อ่านหน้าเกี่ยวกับเรา และช่องทางติดต่อ', 'สรุปเป็นข้อมูล 6 เรื่อง'];
+  $('view').innerHTML = `<section class="card prog" role="status"><h2 style="margin:0">กำลังอ่านเว็บของคุณ</h2><ol id="ol">${s.map(x => `<li>${x}</li>`).join('')}</ol></section>`;
+  const li = [...$('ol').children]; li[0].className = 'on';
+  li.forEach((el, i) => setTimeout(() => { el.className = 'ok'; if (li[i + 1]) li[i + 1].className = 'on'; else setTimeout(() => review(false), 500); }, 800 * (i + 1)));
+}
+function review(manual) {
+  const st = F.map(f => ({ v: manual ? '' : f[1], on: !manual && !!f[1] }));
+  const found = F.filter(f => f[1]).length;
+  $('view').innerHTML = `<div class="rv"><div class="rvh"><div><h2 style="margin:0">${manual ? 'กรอกข้อมูลธุรกิจ' : `เจอข้อมูล ${found} จาก 6 เรื่อง`}</h2><p class="sub">${manual ? 'กรอกเท่าที่มี ข้อที่เว้นไว้ AI จะไม่เดา' : 'ตรวจแต่ละช่อง แก้ได้เลย แล้วติ๊กยืนยัน'}</p></div><button class="btn link" id="again">← เปลี่ยนแหล่งข้อมูล</button></div>
+   <div class="grid">${F.map((f, i) => `<article class="f ${!manual && !f[1] ? 'miss' : st[i].on ? 'ok' : ''}" data-i="${i}">
+     <header><h3>${f[0]}</h3>${manual ? '' : f[1] ? `<span class="chip">${f[2] >= 90 ? 'มั่นใจสูง' : 'ควรตรวจ'} · ${f[3]}</span>` : '<span class="chip amber">ไม่เจอบนเว็บ</span>'}</header>
+     <textarea aria-label="${f[0]}" placeholder="${f[0] === 'ราคา' ? 'เช่น เริ่มที่ 50 บาท/ชิ้น ถ้ายังไม่อยากบอก เว้นว่างได้' : 'พิมพ์ข้อมูล'}">${manual ? '' : f[1]}</textarea>
+     <div class="meta"><label class="ck"><input type="checkbox" ${st[i].on ? 'checked' : ''}> ตรวจแล้ว ถูกต้อง</label><span class="cnt"></span></div></article>`).join('')}</div>
+   <div class="sticky"><span id="cnt"></span><div style="display:flex;gap:10px"><button class="btn ghost" id="all">ติ๊กยืนยันทั้งหมด</button><button class="btn pri" id="save">บันทึกข้อมูล</button></div></div></div>`;
+  const upd = () => { const n = [...document.querySelectorAll('.f')].filter(c => c.querySelector('input').checked && c.querySelector('textarea').value.trim()).length; $('cnt').innerHTML = `<b>ยืนยันแล้ว ${n} จาก 6 เรื่อง</b> <span style="color:var(--mut)">· ที่เหลือเติมทีหลังได้</span>`; $('save').disabled = n === 0; };
+  document.querySelectorAll('.f').forEach(c => { c.querySelector('input').onchange = () => { c.classList.toggle('ok', c.querySelector('input').checked); upd(); }; c.querySelector('textarea').oninput = () => { const t = c.querySelector('textarea').value.trim(); if (!t) c.querySelector('input').checked = false; upd(); }; });
+  $('all').onclick = () => { document.querySelectorAll('.f').forEach(c => { if (c.querySelector('textarea').value.trim()) { c.querySelector('input').checked = true; c.classList.add('ok'); } }); upd(); };
+  $('again').onclick = source; $('save').onclick = saved; upd();
+}
+function saved() {
+  $('view').innerHTML = `<section class="card okp"><img src="/mascot/cheer.webp" alt=""><h2>บันทึกแล้ว AI รู้จักธุรกิจคุณแล้ว</h2><p class="sub">เริ่มวางแผนเขียนได้เลย หรือตั้งค่าเว็บให้ส่งบทความขึ้นอัตโนมัติ</p>
+   <div class="next"><a href="#"><b>เชื่อมเว็บไซต์ →</b><span>ส่งบทความขึ้นเว็บให้ครบวงจร</span></a><a href="#"><b>วางแผนหัวข้อ →</b><span>Topical Map ทั้งเว็บ</span></a><a href="#"><b>แก้ข้อมูลธุรกิจ</b><span>กลับมาปรับได้ทุกเมื่อ</span></a></div></section>`;
+}
+source();
+</script></body></html>

@@ -1,13 +1,15 @@
 // รายงานรายเดือนบน "กระดาษ" ที่ส่งลูกค้าได้ และลองถาม AI ว่ารู้จักแบรนด์ไหม
+import { Paged } from '@/components/Pager';
 import React, { useEffect, useState } from 'react';
 import Mascot from '@/components/Mascot';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, Printer, Send } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import CountUp from '@/components/reactbits/CountUp';
 import { supabase } from '@/lib/supabase';
 import { getWorkspaceId, listPublications } from '@/lib/wordpress';
 import { fetchUserArticles, type Article } from '@/lib/articles';
+import { inProject, useProject } from '@/lib/project';
 import { checkMentions, type Mention } from '@/lib/tools';
 import { field, label, panel, primary } from '@/lib/ui';
 
@@ -24,9 +26,11 @@ export default function Report() {
   const navigate = useNavigate();
   const [user, setUser] = useState<any>(null);
   const [tab, setTab] = useState<'report' | 'ai'>('report');
-  const [brand, setBrand] = useState<{ agency?: string; client?: string }>(saved);
+  const { project } = useProject();
+  const [brand, setBrand] = useState<{ agency?: string; client?: string }>(() => ({ agency: saved().agency, client: project.settings?.brand || project.name }));
   const [period, setPeriod] = useState(() => month(new Date().toISOString()));
   const [articles, setArticles] = useState<Article[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [published, setPublished] = useState<any[]>([]);
   const [name, setName] = useState('');
   const [questions, setQuestions] = useState('');
@@ -43,8 +47,9 @@ export default function Report() {
     (async () => {
       try {
         const [list, pubs] = await Promise.all([fetchUserArticles(), getWorkspaceId().then(id => listPublications(id))]);
-        setArticles(list);
-        setPublished(pubs);
+        setArticles(list.filter(a => inProject(a.campaign_id, project)));
+        setPublished(pubs.filter(p => inProject(p.articles?.campaign_id, project)));
+        setLoaded(true);
       } catch (e: any) {
         setError(e.message);
       }
@@ -86,7 +91,13 @@ export default function Report() {
         </header>
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden" role="alert">{error}</p>}
 
-        {tab === 'report' ? (
+        {tab === 'report' && loaded && !articles.length ? (
+          <div className={`${panel} p-10 text-center`}>
+            <p className="font-semibold text-slate-900">ยังไม่มีผลงานให้รายงาน</p>
+            <p className="mt-1 text-sm text-slate-500">เขียนบทความแรกของโปรเจ็กต์นี้ แล้วรายงานจะขึ้นที่นี่</p>
+            <Link to="/campaign/new" className={`${primary} mt-4`}>ไปสร้างบทความ</Link>
+          </div>
+        ) : tab === 'report' ? (
           <div className="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)] print:block">
             <aside className="space-y-4 print:hidden">
               <section className={`${panel} p-5`}>
@@ -129,15 +140,15 @@ export default function Report() {
                   <section>
                     <h3 className="mb-2 font-bold text-slate-900">เผยแพร่แล้ว</h3>
                     {live.length === 0 ? <p className="text-sm text-slate-500">ไม่มีในเดือนนี้</p> : (
-                      <ul className="divide-y divide-slate-100 text-sm">{live.map(p => (
-                        <li key={p.article_id + p.site_id} className="flex gap-4 py-2.5"><span className="w-14 shrink-0 text-slate-500">{day(p.published_at)}</span><span className="min-w-0">{title(p.article_id)}<a className="block break-all text-xs text-emerald-700" href={p.wp_url}>{p.wp_url}</a></span></li>
-                      ))}</ul>
+                      <Paged items={live} resetKey={period} pagerClass="!px-0">{(_, r) => <ul className="divide-y divide-slate-100 text-sm">{live.map((p, i) => (
+                        <li key={p.article_id + p.site_id} className={`${i >= r.start && i < r.end ? 'flex' : 'hidden print:flex'} gap-4 py-2.5`}><span className="w-14 shrink-0 text-slate-500">{day(p.published_at)}</span><span className="min-w-0">{title(p.article_id)}<a className="block break-all text-xs text-emerald-700" href={p.wp_url}>{p.wp_url}</a></span></li>
+                      ))}</ul>}</Paged>
                     )}
                   </section>
                   <section>
                     <h3 className="mb-2 font-bold text-slate-900">บทความที่เขียน</h3>
                     {written.length === 0 ? <p className="text-sm text-slate-500">ไม่มีในเดือนนี้</p> : (
-                      <ul className="divide-y divide-slate-100 text-sm">{written.map(a => <li key={a.id} className="flex gap-4 py-2.5"><span className="w-14 shrink-0 text-slate-500">{day(a.created_at)}</span><span className="min-w-0">{a.title}</span></li>)}</ul>
+                      <Paged items={written} resetKey={period} pagerClass="!px-0">{(_, r) => <ul className="divide-y divide-slate-100 text-sm">{written.map((a, i) => <li key={a.id} className={`${i >= r.start && i < r.end ? 'flex' : 'hidden print:flex'} gap-4 py-2.5`}><span className="w-14 shrink-0 text-slate-500">{day(a.created_at)}</span><span className="min-w-0">{a.title}</span></li>)}</ul>}</Paged>
                     )}
                   </section>
                 </div>

@@ -166,7 +166,7 @@ export function createAutoblog({ db, makeEnv, publish, addLinks, writeMeta, gene
       // ลองใหม่หลังเผยแพร่พลาด: ใช้บทความเดิม ไม่เจนซ้ำให้เสียเงิน
       if (!articleId) {
         const campaign = job.campaign_id
-          ? must(await db.from('campaigns').select('settings').eq('id', job.campaign_id).eq('workspace_id', job.workspace_id).maybeSingle())
+          ? must(await db.from('campaigns').select('settings, is_default').eq('id', job.campaign_id).eq('workspace_id', job.workspace_id).maybeSingle())
           : null;
         const config = configFromSettings(campaign?.settings);
         if (job.source_url) {
@@ -174,7 +174,7 @@ export function createAutoblog({ db, makeEnv, publish, addLinks, writeMeta, gene
         }
         // ข้อมูลแบรนด์ (ยังไม่รัน migration 0004 = ไม่มี ไม่ถือว่าพัง)
         const known = await db.from('knowledge_items').select('campaign_id, title, content').eq('workspace_id', job.workspace_id);
-        config.includeSources = [...(config.includeSources || []), ...knowledgeSources(known.data || [], job.campaign_id)];
+        config.includeSources = [...(config.includeSources || []), ...knowledgeSources(known.data || [], job.campaign_id, !campaign || campaign.is_default, campaign?.settings)];
         let content = await generate(env, job.keyword, job.title || undefined, config);
         if (!content?.trim()) throw new Error('AI ไม่ได้ส่งเนื้อหาบทความกลับมา');
         incomplete = content.includes('รูปภาพถูกข้าม');

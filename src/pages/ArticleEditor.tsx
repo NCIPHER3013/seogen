@@ -828,6 +828,7 @@ export default function ArticleEditor() {
 
   const findArticleInLocalStorage = (id: string, uid: string): any => {
     const keysToTry = [
+      ...Object.keys(localStorage).filter(k => k.startsWith(`campaign_config_${uid}_`) && k.endsWith('_generatedArticles')),
       `campaign_config_${uid}_generatedArticles`,
       'campaign_config_generatedArticles',
       'generatedArticles'
@@ -875,7 +876,8 @@ export default function ArticleEditor() {
 
         // Fallback: ค้นหาจาก localStorage หลาย key ที่เป็นไปได้
         const keysToTry = [
-          `campaign_config_${userId}_generatedArticles`,
+      ...Object.keys(localStorage).filter(k => k.startsWith(`campaign_config_${userId}_`) && k.endsWith('_generatedArticles')),
+      `campaign_config_${userId}_generatedArticles`,
           'campaign_config_generatedArticles',
           'generatedArticles'
         ];

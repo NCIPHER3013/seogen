@@ -3,13 +3,14 @@ import { parseJson } from './linking';
 import { isPrivateOrUnsafeUrl } from './urlSafety';
 import { prepareContent } from './wordpress';
 
-type Ask = (prompt: string) => Promise<string>;
-const bad = (message: string, status = 400) => Object.assign(new Error(message), { status });
+export type Ask = (prompt: string) => Promise<string>;
+export const bad = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
-export async function keywordIdeas(ask: Ask, seed: string) {
+export async function keywordIdeas(ask: Ask, seed: string, context?: unknown) {
   const topic = String(seed || '').trim().slice(0, 200);
   if (!topic) throw bad('ใส่หัวข้อหรือคำตั้งต้นก่อน');
-  const list = parseJson<{ keyword: string; intent: string }[]>(await ask(`เสนอคีย์เวิร์ดภาษาเดียวกับหัวข้อ สำหรับทำบทความ SEO เรื่อง "${topic}"
+  const facts = String(context || '').trim().slice(0, 3500);
+  const list = parseJson<{ keyword: string; intent: string }[]>(await ask(`เสนอคีย์เวิร์ดภาษาเดียวกับหัวข้อ สำหรับทำบทความ SEO เรื่อง "${topic}"${facts ? `\nข้อมูลธุรกิจจริงของเว็บนี้ (ใช้เลือกคำให้ตรงกับสิ่งที่ขายและพื้นที่ให้บริการ ห้ามแต่งข้อมูลที่ไม่มีในนี้):\n${facts}\n` : ''}
 เน้นคำยาวเฉพาะเจาะจงที่คนน่าจะค้นจริง ห้ามใส่ตัวเลขปริมาณการค้นหา
 ตอบเป็น JSON เท่านั้น: [{"keyword":"...","intent":"หาข้อมูล|เปรียบเทียบ|พร้อมซื้อ"}] จำนวน 20 รายการ`), '[');
   return list.filter(i => typeof i?.keyword === 'string' && i.keyword.trim()).slice(0, 30);

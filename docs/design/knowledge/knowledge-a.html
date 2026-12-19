@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ข้อมูลธุรกิจ — แบบ A ถามทีละเรื่อง</title><link rel="stylesheet" href="shared.css">
+<style>
+.stage{display:grid;grid-template-columns:230px 1fr;gap:28px;margin-top:26px;align-items:start}
+.rail{list-style:none;margin:0;padding:0;position:relative}
+.rail li{display:flex;gap:12px;align-items:center;padding:9px 0;color:var(--mut);font-weight:600;position:relative;cursor:pointer;background:none;border:0;width:100%;text-align:left}
+.rail li:not(:last-child)::after{content:"";position:absolute;left:13px;top:36px;height:calc(100% - 20px);width:2px;background:var(--line)}
+.rail .dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);background:#fff;display:grid;place-items:center;font-size:13px;flex:none;z-index:1}
+.rail .done .dot{background:var(--g);border-color:var(--g);color:#fff}.rail .done{color:var(--ink)}
+.rail .now .dot{border-color:var(--g);color:var(--g)}.rail .now{color:var(--g)}
+.rail .skip .dot{background:#EEF2F0}
+.q{padding:34px 38px}
+.q h2{font-size:24px;margin:6px 0 4px}
+.why{color:var(--mut);margin:0 0 22px}
+.suggest{background:var(--pale);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.suggest small{display:flex;gap:8px;align-items:center;color:var(--gd);font-weight:700;margin-bottom:6px}
+.suggest p{margin:0;font-size:17px;font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.start{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.opt{padding:22px;border:1.5px solid var(--line);border-radius:18px;background:#fff;text-align:left;transition:.15s}
+.opt:hover{border-color:var(--g);transform:translateY(-2px)}
+.opt b{display:block;font-size:17px;margin:8px 0 2px}.opt span{color:var(--mut);font-size:14px}
+.opt i{font-style:normal;font-size:26px}
+.scan{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.scan div{display:flex;gap:10px;align-items:center;color:var(--mut)}
+.scan div.ok{color:var(--ink)}.scan div.ok::before{content:"✓";color:var(--g);font-weight:800}
+.scan div:not(.ok)::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--g);border-right-color:transparent;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.sum{display:grid;gap:10px;margin-top:14px}
+.sum div{display:grid;grid-template-columns:130px 1fr auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.sum dt{font-weight:700;color:var(--mut)}.sum dd{margin:0}
+@media(max-width:820px){.stage{grid-template-columns:1fr}.rail{display:flex;overflow:auto;gap:6px}.rail li{white-space:nowrap}.rail li::after{display:none}.start{grid-template-columns:1fr}.q{padding:22px}}
+</style></head><body>
+<div class="app"><nav class="side" id="side"></nav>
+<main><div class="wrap">
+  <h1>ข้อมูลธุรกิจของ ร้านเลเซอร์ตัวอย่าง</h1>
+  <p class="sub">AI เปิดแฟ้มนี้ก่อนเขียนทุกครั้ง ยิ่งครบ บทความยิ่งพูดถูกเรื่องราคา บริการ และจุดเด่น</p>
+  <div class="stage">
+    <ol class="rail" id="rail" aria-label="หัวข้อที่ต้องตอบ"></ol>
+    <section class="card q" id="panel" aria-live="polite"></section>
+  </div>
+</div></main></div>
+<div class="demo" id="demo"></div>
+<script src="chrome.js"></script>
+<script>
+const T = [
+  { k: 'ชื่อบริษัท', q: 'ธุรกิจของคุณชื่ออะไร', why: 'AI ใช้ชื่อนี้เวลาพูดถึงคุณในบทความ', ai: 'ร้านเลเซอร์ตัวอย่าง — ยิงเลเซอร์โลโก้บนโลหะ พลาสติก และหนัง', src: 'หน้าแรก' },
+  { k: 'สินค้า/บริการหลัก', q: 'ขายหรือให้บริการอะไรเป็นหลัก', why: 'หัวข้อบทความส่วนใหญ่จะวนรอบสิ่งนี้', ai: 'งานยิงเลเซอร์โลโก้ งานกัดลึก และงานตัดอะคริลิกตามแบบ', src: 'หน้าบริการ' },
+  { k: 'สินค้า/บริการรอง', q: 'มีบริการเสริมอะไรอีกไหม', why: 'ใช้เป็นหัวข้อรองและลิงก์ภายใน', ai: 'ออกแบบไฟล์เวกเตอร์ให้ และจัดส่งทั่วประเทศ', src: 'หน้าบริการ' },
+  { k: 'ราคา', q: 'ราคาเริ่มต้นเท่าไร', why: 'AI จะไม่แต่งราคาเอง ถ้าไม่มีข้อมูลตรงนี้จะเลี่ยงพูดถึงราคา', ai: '', src: '' },
+  { k: 'จุดแข็ง', q: 'ทำไมลูกค้าควรเลือกคุณ', why: 'ทำให้บทความมีจุดขาย ไม่ใช่เนื้อหาทั่วไป', ai: 'ประสบการณ์ 12 ปี รับงานชิ้นเดียว และรับประกันความคมชัดของงาน', src: 'หน้าเกี่ยวกับเรา' },
+  { k: 'ช่องทางติดต่อ', q: 'ลูกค้าติดต่อคุณทางไหน', why: 'ใช้ปิดท้ายบทความให้ลูกค้าทักได้ทันที', ai: 'LINE @lasersample · โทร 02-000-0000', src: 'ท้ายหน้าเว็บ' },
+];
+const S = { step: -1, mode: 'start', ans: T.map(() => ({ v: '', st: 'todo' })) };
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function rail() {
+  $('rail').innerHTML = T.map((t, i) => {
+    const a = S.ans[i]; const cls = i === S.step && S.mode === 'ask' ? 'now' : a.st === 'done' ? 'done' : a.st === 'skip' ? 'skip' : '';
+    return `<li class="${cls}" data-i="${i}"><span class="dot">${a.st === 'done' ? '✓' : i + 1}</span>${t.k}</li>`;
+  }).join('');
+  $('rail').querySelectorAll('li').forEach(li => li.onclick = () => { if (S.mode !== 'start' && S.mode !== 'scan') { S.step = +li.dataset.i; S.mode = 'ask'; draw(); } });
+}
+function draw() { rail(); ({ start, scan, ask, done })[S.mode](); }
+
+function start() {
+  $('panel').innerHTML = `<span class="chip">เริ่มต้น · ใช้เวลาราว 2 นาที</span><h2>เริ่มจากอะไรดี</h2>
+  <p class="why">เลือกทางที่คุณสะดวกที่สุด เราจะถามทีละเรื่อง และคุณตรวจก่อนบันทึกทุกข้อ</p>
+  <div class="start">
+   <button class="opt" id="o-web"><i>🌐</i><b>สแกนจากเว็บ</b><span>วางลิงก์ AI อ่านแล้วเติมคำตอบให้</span></button>
+   <button class="opt" id="o-pdf"><i>📄</i><b>อัปโหลด PDF</b><span>โบรชัวร์ หรือใบเสนอราคา</span></button>
+   <button class="opt" id="o-type"><i>✍️</i><b>ตอบเอง</b><span>ไม่มีเว็บหรือไฟล์ก็เริ่มได้</span></button></div>
+  <div id="urlbox" class="hide" style="margin-top:18px"><label for="u" style="font-weight:700">ที่อยู่เว็บของธุรกิจ</label><div class="row" style="margin-top:6px"><input id="u" value="https://example-laser.co.th" style="flex:1;min-width:240px"><button class="btn pri" id="go">สแกนเลย</button></div></div>`;
+  $('o-web').onclick = () => { $('urlbox').classList.remove('hide'); $('u').focus(); };
+  $('o-pdf').onclick = () => { S.src = 'PDF'; S.mode = 'scan'; draw(); };
+  $('o-type').onclick = () => { S.step = 0; S.mode = 'ask'; draw(); };
+  $('go').onclick = () => { S.mode = 'scan'; draw(); };
+}
+function scan() {
+  const steps = ['เปิดหน้าเว็บ', 'อ่านหน้าแรก บริการ และเกี่ยวกับเรา', 'สรุปเป็น 6 หัวข้อ'];
+  $('panel').innerHTML = `<h2>กำลังอ่านข้อมูลธุรกิจของคุณ</h2><p class="why">สักครู่ ไม่แก้ไขอะไรบนเว็บของคุณ</p><div class="scan" id="sc"></div>`;
+  steps.forEach((s, i) => setTimeout(() => {
+    $('sc').insertAdjacentHTML('beforeend', `<div class="${i ? 'ok' : ''}">${steps[i - 1] ? '' : ''}${s}</div>`);
+    [...$('sc').children].slice(0, -1).forEach(d => d.classList.add('ok'));
+    if (i === steps.length - 1) setTimeout(() => { [...$('sc').children].forEach(d => d.classList.add('ok')); setTimeout(() => { S.step = 0; S.mode = 'ask'; draw(); }, 600); }, 900);
+  }, i * 900));
+}
+function ask() {
+  const t = T[S.step], a = S.ans[S.step]; const cur = a.v || t.ai;
+  $('panel').innerHTML = `<span class="chip grey">ข้อ ${S.step + 1} จาก ${T.length}</span><h2>${t.q}</h2><p class="why">${t.why}</p>
+  ${t.ai ? `<div class="suggest"><small>✦ AI เจอจาก ${t.src}</small><p>${esc(t.ai)}</p></div>` : `<div class="suggest" style="background:var(--amber-bg)"><small style="color:#8a5a00">ไม่เจอข้อมูลนี้บนเว็บ</small><p style="font-size:15px;font-weight:500">พิมพ์เองได้เลย เช่น "เริ่มที่ 50 บาท/ชิ้น" ถ้ายังไม่อยากบอกราคา กดข้ามได้</p></div>`}
+  <label for="ans" style="font-weight:700">คำตอบที่จะบันทึก</label>
+  <textarea id="ans" style="margin-top:6px">${esc(cur)}</textarea>
+  <div class="row"><button class="btn pri" id="ok" ${cur ? '' : 'disabled'}>${t.ai && !a.v ? 'ถูกต้อง ไปข้อต่อไป' : 'บันทึก ไปข้อต่อไป'} →</button>
+  <button class="btn ghost" id="sk">ข้ามข้อนี้</button>${S.step ? '<button class="btn link" id="bk">← ย้อนกลับ</button>' : ''}</div>`;
+  const ta = $('ans'); ta.oninput = () => $('ok').disabled = !ta.value.trim();
+  const next = st => { a.v = st === 'done' ? ta.value.trim() : a.v; a.st = st; if (S.step + 1 < T.length) S.step++; else S.mode = 'done'; draw(); };
+  $('ok').onclick = () => next('done'); $('sk').onclick = () => next('skip'); if ($('bk')) $('bk').onclick = () => { S.step--; draw(); };
+}
+function done() {
+  const n = S.ans.filter(a => a.st === 'done').length;
+  $('panel').innerHTML = `<span class="chip">เสร็จแล้ว ${n} จาก ${T.length} เรื่อง</span><h2>พร้อมให้ AI เขียนแล้ว</h2>
+  <p class="why">${n < T.length ? 'ข้อที่ข้ามไป กลับมาเติมได้ทุกเมื่อ AI จะไม่เดาข้อมูลที่ไม่มี' : 'ข้อมูลครบทุกเรื่อง'}</p>
+  <dl class="sum">${T.map((t, i) => `<div><dt>${t.k}</dt><dd>${S.ans[i].v ? esc(S.ans[i].v) : '<span style="color:var(--mut)">ข้ามไว้</span>'}</dd><button class="btn link" data-i="${i}">แก้</button></div>`).join('')}</dl>
+  <div class="row"><button class="btn pri">ไปขั้นต่อไป: เชื่อมเว็บไซต์ →</button><button class="btn ghost">ข้ามไปวางแผนคีย์เวิร์ด</button></div>`;
+  $('panel').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { S.step = +b.dataset.i; S.mode = 'ask'; draw(); });
+}
+draw();
+</script></body></html>

@@ -6,17 +6,17 @@ import { diffFromBase, EMPTY_BASE, mergeState, stable, toBase, type SyncBase, ty
 export const SETTING_KEYS = [
   'secondaryKeywords', 'audience', 'tone', 'copywritingFramework', 'pov', 'language', 'lengthWords',
   'coverToggle', 'imageStyle', 'aspectRatio', 'inlineCount', 'placement', 'internalLinks', 'sitemaps',
-  'textApiModel', 'textApiBaseUrl', 'textApiPrompt', 'imageApiPrompt', 'customReplacements',
+  'textApiModel', 'textApiBaseUrl', 'textApiPrompt', 'imageApiPrompt', 'customReplacements', 'seoManual',
 ] as const; // ห้ามใส่ API key ในรายการนี้
 
 // ค่าเริ่มต้นของหน้าแคมเปญ (ต้องตรงกับ usePersistentState ใน CampaignSetup)
 // เครื่องใหม่ที่ยังไม่เคยตั้งอะไรต้องไม่อัปค่าเหล่านี้ ไม่งั้นจะไปทับค่าจริงของเครื่องเดิมตอนนำเข้า
 const DEFAULT_SETTINGS: Record<(typeof SETTING_KEYS)[number], unknown> = {
   secondaryKeywords: [], audience: '', tone: 'professional', copywritingFramework: '', pov: 'third',
-  language: 'english', lengthWords: [1500], coverToggle: true, imageStyle: 'realistic', aspectRatio: '16:9',
+  language: 'thai', lengthWords: [1500], coverToggle: true, imageStyle: 'realistic', aspectRatio: '16:9',
   inlineCount: [3], placement: 'after-h2', internalLinks: '', sitemaps: [],
   textApiModel: 'deepseek-v4-flash-260425', textApiBaseUrl: 'https://ark.ap-southeast.bytepluses.com/api/v3',
-  textApiPrompt: '', imageApiPrompt: '', customReplacements: '',
+  textApiPrompt: '', imageApiPrompt: '', customReplacements: '', seoManual: {},
 };
 
 // แถว 'generating' ที่อายุไม่เกินนี้ถือว่าเครื่องอื่นกำลังเจนอยู่
@@ -26,6 +26,8 @@ export interface Project {
   id: string;
   name: string;
   is_default: boolean;
+  /** เว็บ WordPress ของโปรเจ็กต์ (1 โปรเจ็กต์ 1 เว็บ) */
+  site_id?: string | null;
   /** การตั้งค่าของโปรเจ็กต์ รวมข้อมูลธุรกิจที่ใช้เติมฟอร์มให้ */
   settings?: Record<string, any>;
 }
@@ -214,16 +216,27 @@ export async function loadWorkspace(): Promise<{ workspaceId: string; projects: 
 
 export async function listProjects(workspaceId: string): Promise<Project[]> {
   const { data, error } = await supabase.from('campaigns')
-    .select('id, name, is_default, settings').eq('workspace_id', workspaceId).order('created_at');
+    .select('id, name, is_default, site_id, settings').eq('workspace_id', workspaceId).order('created_at');
   if (error) throw error;
   return data || [];
 }
 
 export async function createProject(workspaceId: string, name: string, settings: Record<string, any> = {}): Promise<Project> {
   const { data, error } = await supabase.from('campaigns')
-    .insert({ workspace_id: workspaceId, name, settings }).select('id, name, is_default, settings').single();
+    .insert({ workspace_id: workspaceId, name, settings }).select('id, name, is_default, site_id, settings').single();
   if (error) throw error;
   return data;
+}
+
+export async function setProjectSite(projectId: string, siteId: string | null) {
+  const { error } = await supabase.from('campaigns').update({ site_id: siteId }).eq('id', projectId);
+  if (error) throw error;
+}
+
+/** ก่อนยกเลิกการเชื่อมเว็บ ต้องถอดออกจากโปรเจ็กต์ก่อน ไม่งั้นฐานข้อมูลไม่ยอมลบ */
+export async function unlinkSite(siteId: string) {
+  const { error } = await supabase.from('campaigns').update({ site_id: null }).eq('site_id', siteId);
+  if (error) throw error;
 }
 
 export async function renameProject(id: string, name: string) {

@@ -141,7 +141,7 @@ export default function SendToCampaign({
             ไปหน้าแคมเปญ <ArrowRight className="size-4" />
           </Link>
           <Button onClick={send} disabled={!projectName || picked.size === 0 || sending} className="h-11 px-5">
-            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} เพิ่มเข้าแคมเปญ{picked.size > 0 && ` (${picked.size})`}
+            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} ส่งไปสร้างบทความ{picked.size > 0 && ` (${picked.size})`}
           </Button>
         </div>
       </div>

@@ -1,10 +1,13 @@
 // แท็บ "เผยแพร่" ในหน้าแคมเปญ: ประวัติการส่งขึ้น WordPress ของ workspace
+import { Paged } from '@/components/Pager';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { getWorkspaceId, listPublications, listSites, STATUS_LABEL, type Publication, type Site } from '@/lib/wordpress';
+import { inProject, useProject } from '@/lib/project';
 
 export default function PublicationList() {
+  const { project } = useProject();
   const [data, setData] = useState<{ rows: Publication[]; sites: Site[] } | null>(null);
   const [error, setError] = useState('');
 
@@ -13,7 +16,7 @@ export default function PublicationList() {
       try {
         const workspaceId = await getWorkspaceId();
         const [rows, sites] = await Promise.all([listPublications(workspaceId), listSites(workspaceId)]);
-        setData({ rows, sites });
+        setData({ rows: rows.filter(r => inProject(r.articles?.campaign_id, project)), sites });
       } catch (e: any) {
         setError(e.message);
       }
@@ -32,8 +35,9 @@ export default function PublicationList() {
   }
 
   return (
+    <Paged items={data.rows} pagerClass="border-t border-slate-100">{rows => (
     <ul className="divide-y divide-slate-100">
-      {data.rows.map(row => (
+      {rows.map(row => (
         <li key={`${row.article_id}-${row.site_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4">
           <div className="min-w-0 flex-1">
             <Link to={`/article/${row.article_id}`} className="font-medium text-slate-900 hover:underline">{row.articles?.title || 'บทความ'}</Link>
@@ -54,5 +58,6 @@ export default function PublicationList() {
         </li>
       ))}
     </ul>
+    )}</Paged>
   );
 }
