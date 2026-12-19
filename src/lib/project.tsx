@@ -2,7 +2,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { supabase } from './supabase';
+import { supabase, currentUser } from './supabase';
 import { activeProjectKey, loadWorkspace, type Project } from './campaignSync';
 
 export interface ProjectState {
@@ -41,12 +41,16 @@ export const inProject = (campaignId: string | null | undefined, project: Projec
 async function isUntouched(project: Project, userId: string, workspaceId: string) {
   const s = project.settings || {};
   if (!project.is_default || project.name !== 'โปรเจ็กต์แรก' || s.brand || s.businessType) return false;
+  // เคยเจอข้อมูลแล้ว ไม่ต้องนับใหม่ทุกครั้งที่เปิดเว็บ
+  const usedKey = `project_used_${project.id}`;
+  if (localStorage.getItem(usedKey)) return false;
   const head = { count: 'exact' as const, head: true };
   const found = await Promise.all([
     supabase.from('articles').select('id', head).eq('user_id', userId),
     supabase.from('keywords').select('id', head).eq('campaign_id', project.id),
     supabase.from('knowledge_items').select('id', head).eq('workspace_id', workspaceId),
   ]);
+  if (found.some(r => r.count)) localStorage.setItem(usedKey, '1');
   return found.every(r => !r.error && !r.count);
 }
 
@@ -74,7 +78,7 @@ export function ProjectProvider() {
   const reload = useCallback(async (selectId?: string) => {
     setError('');
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await currentUser();
       if (!user) return go.current('/login', { replace: true });
       if (selectId) localStorage.setItem(activeProjectKey(user.id), selectId);
       const next = await load(user.id);
@@ -104,7 +108,7 @@ export function ProjectProvider() {
   if (!data) return <Center><Loader2 className="size-6 animate-spin" aria-label="กำลังโหลด" /></Center>;
 
   const project = data.projects.find(p => p.id === activeId) || data.projects.find(p => p.is_default) || data.projects[0] || null;
-  if (!project && pathname !== '/projects/new' && !pathname.startsWith('/design/')) return <Navigate to="/projects/new" replace />;
+  if (!project && pathname !== '/projects/new') return <Navigate to="/projects/new" replace />;
 
   const value: ProjectState = {
     ...data, project, busy, setBusy, reload,

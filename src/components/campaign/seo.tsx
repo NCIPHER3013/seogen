@@ -1,4 +1,4 @@
-// การตั้งค่าบทความ: ใช้ทั้งหน้าสร้างบทความจริง (popup และแท็บ "การตั้งค่า") และหน้าตัวอย่างดีไซน์
+// การตั้งค่าบทความ: ใช้ทั้งหน้าสร้างบทความจริง (popup และแท็บ "การตั้งค่า")
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowDown, ArrowUp, BadgeCheck, BookOpen, Check, ChevronDown, FileText, Flag, GraduationCap, Heading, HeartHandshake, Image, Images, KeyRound,

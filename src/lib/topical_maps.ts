@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase, currentUser } from './supabase';
 
 export interface TopicalMapProject {
   id: string;
@@ -16,7 +16,7 @@ export interface TopicalMapProject {
 }
 
 export async function fetchProjects(): Promise<TopicalMapProject[]> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) return [];
 
   const { data, error } = await supabase
@@ -36,7 +36,7 @@ export async function saveProject(
   payload: Partial<TopicalMapProject>,
   existingId?: string
 ): Promise<TopicalMapProject | null> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) {
     console.warn('User not logged in, cannot save project');
     return null;
@@ -78,7 +78,7 @@ export async function saveProject(
 }
 
 export async function deleteProject(id: string): Promise<boolean> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) return false;
 
   const { error } = await supabase

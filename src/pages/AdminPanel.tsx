@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Paged } from '@/components/Pager';
 import { apiFetch } from '@/lib/api';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { useAdmin } from '@/hooks/useAdmin';
 import {
   LayoutDashboard, Plus, FileText, Sparkles, LogOut,
@@ -67,7 +67,7 @@ export default function AdminPanel() {
   const [aiSavedMsg, setAiSavedMsg] = useState('');
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    currentUser().then(({ data: { user } }) => {
       if (user) setUser(user);
       else navigate('/');
     });

@@ -17,7 +17,7 @@ import remarkBreaks from 'remark-breaks';
 import localforage from 'localforage';
 import { marked } from 'marked';
 import TurndownService from 'turndown';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { fetchArticleById, saveArticle, saveMetaDescription } from '@/lib/articles';
 import ScoreRing from '@/components/ScoreRing';
 import { seoChecks, seoScore, type Check as SeoCheck } from '@/lib/seoScore';
@@ -684,7 +684,7 @@ export default function ArticleEditor() {
   useEffect(() => {
     (async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await currentUser();
         if (user?.id) setUserId(user.id);
       } catch {}
     })();
@@ -1339,7 +1339,7 @@ ${article.content || ''}`;
 
       {/* Save Success Toast */}
       {showSaveToast && (
-        <div className="fixed bottom-6 right-6 z-[100] flex items-center gap-3 bg-white text-slate-900 px-5 py-3.5 rounded-xl shadow-2xl animate-in slide-in-from-bottom-5 fade-in duration-300">
+        <div className="max-md:!bottom-20 fixed bottom-6 right-6 z-[100] flex items-center gap-3 bg-white text-slate-900 px-5 py-3.5 rounded-xl shadow-2xl animate-in slide-in-from-bottom-5 fade-in duration-300">
           <div className="bg-green-500/20 p-1.5 rounded-full">
             <CheckCircle2 className="w-5 h-5 text-green-400" />
           </div>

@@ -25,7 +25,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useNavigate, Link } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import AppLayout from '@/components/AppLayout';
 import { listKnowledge } from '@/lib/tools';
 import { knowledgeSources, siteList } from '@/lib/knowledge';
@@ -89,7 +89,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
     context ? { workspaceId: context.workspaceId, campaignId: context.campaignId, configSnapshot } : undefined;
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user }, error }) => {
+    currentUser().then(({ data: { user }, error }) => {
       // Intentionally ignoring network errors to prevent overlays
       if (user) {
         setUser(user);
@@ -1004,7 +1004,7 @@ export default function CampaignSetup({ context, projectBar }: CampaignSetupProp
                 )}
 
                 {selectedInputIds.length > 0 && (
-                  <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-2xl bg-slate-900 text-white pl-5 pr-2 py-2 shadow-sm animate-in fade-in slide-in-from-bottom-4">
+                  <div className="max-md:!bottom-20 fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-2xl bg-slate-900 text-white pl-5 pr-2 py-2 shadow-sm animate-in fade-in slide-in-from-bottom-4">
                     <span className="text-sm font-semibold">เลือก {selectedInputIds.length} รายการ</span>
                     <Button variant="ghost" className="h-10 text-slate-300 hover:text-white hover:bg-white/10" onClick={() => setSelectedInputIds([])}>ล้าง</Button>
                     <Button className="h-10" onClick={() => setCheckingIds(selectedInputIds)}><Sparkles className="w-4 h-4" /> สร้างบทความที่เลือก</Button>

@@ -421,3 +421,36 @@
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], [role="checkbox"], [role="switch"], [role="radio"], [role="option"], summary, select, label[for], input[type="checkbox"], input[type="radio"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
 }
+
+/* หน้าเริ่มต้นโปรเจ็กต์: กล่องสูงเต็มจอ และขยายเนื้อหาตามจอใหญ่ ไม่ให้ดูโล่ง
+   (--pull = ระยะล่างของ AppLayout ที่ดึงกลับ หน้าที่ไม่มีเมนูตั้งเป็น 0) */
+@media (min-width: 1024px) {
+  .fill-screen {
+    zoom: var(--z, 1);
+    min-height: calc((100vh - 4rem) / var(--z, 1));
+    margin-bottom: calc(var(--pull, 4rem) / var(--z, 1) * -1);
+  }
+}
+@media (min-width: 1600px) and (min-height: 820px) { .fill-screen { --z: 1.1; } }
+@media (min-width: 1850px) and (min-height: 960px) { .fill-screen { --z: 1.18; } }
+@media (min-width: 2200px) and (min-height: 1080px) { .fill-screen { --z: 1.28; } }
+
+/* จุดดึงสายตา: ช่องหรือปุ่มที่ต้องทำต่อ มีขอบเหลืองอำพันกระเพื่อมเบา ๆ */
+.look-here { border-color: #F2A93B; box-shadow: 0 0 0 4px rgb(242 169 59 / 0.35); animation: look-here 1.8s ease-in-out infinite; }
+@keyframes look-here { 50% { box-shadow: 0 0 0 9px rgb(242 169 59 / 0.12); } }
+@media (prefers-reduced-motion: reduce) { .look-here { animation: none; } }
+
+/* มาสคอตขยับ: ใช้ translate / rotate / scale แยกกัน จึงไม่ทับ transform อื่น */
+.mascot-float { animation: mascot-float 3.6s ease-in-out infinite; }
+.mascot-hop { animation: mascot-hop 2.8s ease-in-out infinite; transform-origin: 50% 100%; }
+.mascot-sway { animation: mascot-sway 4s ease-in-out infinite; transform-origin: 50% 90%; }
+.mascot-run { animation: mascot-run .9s ease-in-out infinite; }
+.mascot-fly { animation: mascot-fly 2.6s ease-in-out infinite; }
+.mascot-peek { animation: mascot-peek 3.2s ease-in-out infinite; }
+@keyframes mascot-float { 50% { translate: 0 -7px; } }
+@keyframes mascot-hop { 0%, 55%, 100% { translate: 0 0; scale: 1; } 62% { translate: 0 0; scale: 1.05 .95; } 74% { translate: 0 -11px; scale: .97 1.04; } 88% { translate: 0 0; scale: 1.03 .97; } }
+@keyframes mascot-sway { 0%, 100% { rotate: -3deg; } 50% { rotate: 3deg; } }
+@keyframes mascot-run { 0%, 100% { translate: -2px 0; rotate: -2deg; } 50% { translate: 2px -5px; rotate: 2deg; } }
+@keyframes mascot-fly { 0%, 100% { translate: -4px 5px; } 50% { translate: 5px -9px; } }
+@keyframes mascot-peek { 0%, 60%, 100% { translate: 0 0; } 75% { translate: 0 4px; } }
+@media (prefers-reduced-motion: reduce) { .mascot-float, .mascot-hop, .mascot-sway, .mascot-run, .mascot-fly, .mascot-peek { animation: none; } }

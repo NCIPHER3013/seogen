@@ -16,7 +16,7 @@ import { updateProject, scopeFor } from '@/lib/campaignSync';
 import { addToCampaign } from '@/lib/topicalCampaign';
 import { siteList, type SiteFile } from '@/lib/knowledge';
 import { inProject, useProject } from '@/lib/project';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { getWorkspaceId } from '@/lib/wordpress';
 import { pdfText } from '@/lib/pdf';
 import { panel } from '@/lib/ui';
@@ -69,7 +69,7 @@ export default function Knowledge() {
   const worksRef = useRef(works); worksRef.current = works;
   const others = projects.filter(p => p.id !== project.id);
 
-  useEffect(() => { supabase.auth.getUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true }))); }, [navigate]);
+  useEffect(() => { currentUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true }))); }, [navigate]);
   useEffect(() => () => { ctls.current.forEach(c => c.abort()); ctls.current.clear(); }, []);
   const scanning = Object.keys(scans).length > 0;
   useEffect(() => { if (!scanning) return; const t = window.setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [scanning]);
@@ -329,7 +329,7 @@ export default function Knowledge() {
             onRetry={() => { const o = scans[siteId].opts; dismissScan(siteId); void runScan(o); }}
           />
         ) : cards.length === 0 ? (
-          <div className="pt-6">
+          <div>
             <EmptyLanding
               onUrl={u => addSite({ mode: 'web', url: u, projectIds: [project.id] })}
               onPdf={f => addSite({ mode: 'pdf', file: f, projectIds: [project.id] })}

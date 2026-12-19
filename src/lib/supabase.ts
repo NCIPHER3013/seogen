@@ -30,7 +30,7 @@ if (isDummy) {
       signInWithOtp: async () => ({ data: {}, error: null }),
       signInWithOAuth: async () => ({ data: {}, error: null }),
       signOut: async () => ({ error: null }),
-      getSession: async () => ({ data: { session: null }, error: null }),
+      getSession: async () => ({ data: { session: { user: { id: 'mock-id', email: 'user@example.com' } } }, error: null }),
       refreshSession: async () => ({ data: { session: null }, error: null }),
     },
     from: () => {
@@ -47,3 +47,24 @@ if (isDummy) {
 }
 
 export const supabase = client;
+
+/** ผู้ใช้ที่ล็อกอินอยู่ อ่านจากเซสชันในเครื่อง (getUser ยิงเซิร์ฟเวอร์ทุกครั้ง ทำให้หน้าช้า)
+ *  ใช้แสดงผลเท่านั้น สิทธิ์เข้าถึงข้อมูลตรวจที่ฐานข้อมูลและเซิร์ฟเวอร์เสมอ */
+export async function currentUser() {
+  const { data } = await supabase.auth.getSession();
+  return { data: { user: data.session?.user ?? null }, error: null };
+}
+
+const workspaceKey = (userId?: string) => `workspace_id_${userId}`;
+export const forgetWorkspaceId = async () => localStorage.removeItem(workspaceKey((await currentUser()).data.user?.id));
+
+/** workspace ส่วนตัวไม่เปลี่ยน ถามครั้งเดียวแล้วจำไว้ */
+export async function personalWorkspaceId(): Promise<string> {
+  const key = workspaceKey((await currentUser()).data.user?.id);
+  const saved = localStorage.getItem(key);
+  if (saved) return saved;
+  const { data, error } = await supabase.rpc('ensure_personal_workspace');
+  if (error || !data) throw new Error('เชื่อมฐานข้อมูลไม่ได้');
+  localStorage.setItem(key, data);
+  return data;
+}

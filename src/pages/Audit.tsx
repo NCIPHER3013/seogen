@@ -7,7 +7,7 @@ import AuditReport from '@/components/AuditReport';
 import ResultView from '@/components/audit/ResultView';
 import { ScanView, StartView } from '@/components/audit/StartScan';
 import { cleanHost, loadHistory, ring, saveHistory, type HistoryEntry } from '@/components/audit/model';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { getWorkspaceId, listSites } from '@/lib/wordpress';
 import { useProject } from '@/lib/project';
 import { auditSite, type AuditResult } from '@/lib/tools';
@@ -40,7 +40,7 @@ export default function Audit() {
   useEffect(() => { setHistory(loadHistory(project.id)); }, [project.id]);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
+    currentUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
   }, [navigate]);
 
   useEffect(() => {

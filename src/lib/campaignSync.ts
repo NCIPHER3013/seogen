@@ -1,6 +1,6 @@
 // ซิงก์โปรเจ็กต์ (การตั้งค่า + คีย์เวิร์ด) ระหว่าง localStorage กับ Supabase
 // localStorage ยังเป็นที่ทำงานหลักของหน้าแคมเปญ (ออฟไลน์/ยังไม่รัน migration ก็ใช้ได้เหมือนเดิม)
-import { supabase } from './supabase';
+import { supabase, personalWorkspaceId, forgetWorkspaceId } from './supabase';
 import { diffFromBase, EMPTY_BASE, mergeState, stable, toBase, type SyncBase, type SyncItem, type SyncState } from './campaignMerge';
 
 export const SETTING_KEYS = [
@@ -207,9 +207,14 @@ export function pushCampaign(ctx: CampaignContext): Promise<void> {
 // ---------- โปรเจ็กต์ ----------
 
 export async function loadWorkspace(): Promise<{ workspaceId: string; projects: Project[] }> {
-  const { data: workspaceId, error } = await supabase.rpc('ensure_personal_workspace');
-  if (error || !workspaceId) throw error || new Error('no workspace');
-  const projects = await listProjects(workspaceId);
+  let workspaceId = await personalWorkspaceId();
+  let projects = await listProjects(workspaceId);
+  if (projects.length === 0) {
+    // ค่าที่จำไว้อาจใช้ไม่ได้แล้ว ถามใหม่หนึ่งครั้ง
+    await forgetWorkspaceId();
+    workspaceId = await personalWorkspaceId();
+    projects = await listProjects(workspaceId);
+  }
   if (projects.length === 0) throw new Error('no project');
   return { workspaceId, projects };
 }

@@ -6,9 +6,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, Printer, Send } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import CountUp from '@/components/reactbits/CountUp';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { getWorkspaceId, listPublications } from '@/lib/wordpress';
-import { fetchUserArticles, type Article } from '@/lib/articles';
+import { fetchArticleList, type Article } from '@/lib/articles';
 import { inProject, useProject } from '@/lib/project';
 import { checkMentions, type Mention } from '@/lib/tools';
 import { field, label, panel, primary } from '@/lib/ui';
@@ -39,14 +39,14 @@ export default function Report() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
+    currentUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
   }, [navigate]);
 
   useEffect(() => {
     if (!user) return;
     (async () => {
       try {
-        const [list, pubs] = await Promise.all([fetchUserArticles(), getWorkspaceId().then(id => listPublications(id))]);
+        const [list, pubs] = await Promise.all([fetchArticleList(user.id), getWorkspaceId().then(id => listPublications(id))]);
         setArticles(list.filter(a => inProject(a.campaign_id, project)));
         setPublished(pubs.filter(p => inProject(p.articles?.campaign_id, project)));
         setLoaded(true);

@@ -5,7 +5,7 @@ import { Check, Loader2, Pencil, Plus, Search, Send, Trash2, Webhook, ArrowRight
 import { sendWebhook } from '@/lib/tools';
 import { panel, primary, quiet, field, segment, segmentItem } from '@/lib/ui';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { fetchArticleList, fetchArticleContents, Article, deleteArticle } from '@/lib/articles';
 import AppLayout from '@/components/AppLayout';
 import PublishDialog from '@/components/PublishDialog';
@@ -57,7 +57,7 @@ export default function Articles() {
   const [toast, setToast] = useState('');
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    currentUser().then(({ data: { user } }) => {
       if (user) {
         setUser(user);
         loadArticles(user.id);
@@ -292,7 +292,7 @@ export default function Articles() {
       </div>
 
       {selected.size > 0 && (
-        <div role="region" aria-label="การทำงานกับรายการที่เลือก" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-[16rem]">
+        <div role="region" aria-label="การทำงานกับรายการที่เลือก" className="max-md:!bottom-16 md:max-lg:!left-[5.25rem] fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-[16rem]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-base font-semibold text-[#10231B]">เลือกแล้ว {selected.size} บทความ</span>
             {selected.size >= MAX_BULK && <span className="text-xs text-amber-700">เลือกได้สูงสุด {MAX_BULK} ต่อครั้ง</span>}
@@ -323,7 +323,7 @@ export default function Articles() {
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#0C2A1E] px-4 py-2.5 text-sm font-medium text-white shadow-lg lg:ml-32">
+        <div role="status" className="max-md:!bottom-40 fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#0C2A1E] px-4 py-2.5 text-sm font-medium text-white shadow-lg lg:ml-32">
           <Check className="size-4 text-emerald-300" />{toast}
         </div>
       )}

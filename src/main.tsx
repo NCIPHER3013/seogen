@@ -1,35 +1,36 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import AuthPage from './pages/AuthPage';
-import Dashboard from './pages/Dashboard';
-import CampaignPage from './pages/CampaignPage';
-import Sites from './pages/Sites';
-import Autoblog from './pages/Autoblog';
-import Knowledge from './pages/Knowledge';
-import Audit from './pages/Audit';
-import Keywords from './pages/Keywords';
-import Report from './pages/Report';
-import ArticleEditor from './pages/ArticleEditor';
-import AdminPanel from './pages/AdminPanel';
-import Articles from './pages/Articles';
-import TopicalMap from './pages/TopicalMap';
-import LandingPage from './pages/LandingPage';
-import ProjectForm from './pages/ProjectForm';
-import ResetPassword from './pages/ResetPassword';
-import DesignPage from './pages/design/DesignPage';
 import { ProjectProvider } from './lib/project';
 import { NeedBrand } from './components/ProjectFlow';
+import { Loader2 } from 'lucide-react';
 import './index.css';
 
-import mermaid from 'mermaid';
+// แต่ละหน้าโหลดโค้ดของตัวเองตอนเปิดเท่านั้น เปิดเว็บครั้งแรกจึงเร็ว
+const AuthPage = lazy(() => import('./pages/AuthPage'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const CampaignPage = lazy(() => import('./pages/CampaignPage'));
+const Sites = lazy(() => import('./pages/Sites'));
+const Autoblog = lazy(() => import('./pages/Autoblog'));
+const Knowledge = lazy(() => import('./pages/Knowledge'));
+const Audit = lazy(() => import('./pages/Audit'));
+const Keywords = lazy(() => import('./pages/Keywords'));
+const Report = lazy(() => import('./pages/Report'));
+const ArticleEditor = lazy(() => import('./pages/ArticleEditor'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const Articles = lazy(() => import('./pages/Articles'));
+const TopicalMap = lazy(() => import('./pages/TopicalMap'));
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const ProjectForm = lazy(() => import('./pages/ProjectForm'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
-// Initialize mermaid globally to disable auto-start, preventing crashes on other pages
-mermaid.initialize({ startOnLoad: false });
+// หลังอัปเดตเว็บ แท็บที่เปิดค้างจะหาไฟล์เก่าไม่เจอ ให้โหลดหน้าใหม่
+window.addEventListener('vite:preloadError', () => window.location.reload());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin" aria-label="กำลังโหลด" /></div>}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<AuthPage />} />
@@ -40,7 +41,6 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/projects/new" element={<ProjectForm mode="new" />} />
           <Route path="/project" element={<ProjectForm mode="edit" />} />
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/design/:page/:n" element={<DesignPage />} />
           <Route path="/knowledge/*" element={<Knowledge />} />
           <Route path="/sites" element={<Sites />} />
           <Route path="/audit" element={<Audit />} />
@@ -58,6 +58,7 @@ createRoot(document.getElementById('root')!).render(
         {/* Placeholder for missing routes */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   </StrictMode>
 );

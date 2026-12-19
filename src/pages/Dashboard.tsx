@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import Mascot from '@/components/Mascot';
 import { Map, Plus, FileText, Sparkles, Activity, ArrowRight, BarChart3, CheckCircle2, Circle, Clock } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { useNavigate, Link } from 'react-router-dom';
 import { buttonVariants } from '@/components/ui/button';
 import DotGrid from '@/components/DotGrid';
 import TiltCard from '@/components/TiltCard';
 import { CountUp, SpotlightCard, Reveal, StarBorder, ShinyText, Magnet } from '@/components/ReactBitsKit';
-import { fetchUserArticles, Article } from '@/lib/articles';
+import { fetchArticleList, Article } from '@/lib/articles';
 import { inProject, useProject } from '@/lib/project';
 import { listSites } from '@/lib/wordpress';
 import { useBrandReady } from '@/components/ProjectFlow';
@@ -23,7 +23,7 @@ export default function Dashboard() {
   const [stats, setStats] = useState({ total: 0, completed: 0, published: 0 });
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user }, error }) => {
+    currentUser().then(({ data: { user }, error }) => {
       if (user) {
         setUser(user);
         loadStats(user.id);
@@ -43,7 +43,7 @@ export default function Dashboard() {
 
   const loadStats = async (uid: string) => {
     try {
-      const dbArticles = await fetchUserArticles();
+      const dbArticles = await fetchArticleList(uid);
       let localArticles: Article[] = [];
       // บทความเก่าในเครื่องเป็นของโปรเจ็กต์แรก
       const localData = project.is_default ? localStorage.getItem(`campaign_config_${uid}_generatedArticles`) : null;

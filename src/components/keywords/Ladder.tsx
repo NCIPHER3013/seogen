@@ -130,7 +130,7 @@ export default function Ladder({ t, known, busy, goFind, sendArticles, goTopical
         </aside>
 
         {picked.length > 0 && (
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.3)] backdrop-blur lg:hidden">
+          <div className="max-md:!bottom-16 md:max-lg:!left-[5.25rem] fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.3)] backdrop-blur lg:hidden">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
               <span className="font-semibold text-[#10231B]">เลือก {picked.length} คำ</span>
               {dup > 0 && <label className="flex items-center gap-2 text-sm text-amber-800"><input type="checkbox" className="size-4 accent-[#F2A93B]" checked={skip} onChange={e => setSkip(e.target.checked)} />ข้าม {dup} คำที่มีบทความแล้ว</label>}

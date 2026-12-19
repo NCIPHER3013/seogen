@@ -1,6 +1,6 @@
 // ฝั่งหน้าเว็บ: อ่านเว็บไซต์/ประวัติเผยแพร่จาก DB ส่วนการเขียนและคุยกับ WordPress ผ่าน /api
 import localforage from 'localforage';
-import { supabase } from './supabase';
+import { supabase, personalWorkspaceId } from './supabase';
 import { apiFetch } from './api';
 import { fetchArticleById, saveArticle } from './articles';
 import { uploadDataUriToStorage } from './storage';
@@ -28,11 +28,7 @@ export interface Publication {
 
 export const STATUS_LABEL: Record<string, string> = { draft: 'ฉบับร่าง', publish: 'เผยแพร่แล้ว', future: 'ตั้งเวลาไว้' };
 
-export async function getWorkspaceId(): Promise<string> {
-  const { data, error } = await supabase.rpc('ensure_personal_workspace');
-  if (error || !data) throw new Error('เชื่อมฐานข้อมูลไม่ได้');
-  return data;
-}
+export const getWorkspaceId = personalWorkspaceId;
 
 export async function listSites(workspaceId: string): Promise<Site[]> {
   const { data, error } = await supabase.from('sites')

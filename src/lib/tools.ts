@@ -1,5 +1,5 @@
 // ฝั่งหน้าเว็บของเครื่องมือเฟส 4: /api/tools, ข้อมูลแบรนด์, เวอร์ชันบทความ
-import { supabase } from './supabase';
+import { supabase, currentUser } from './supabase';
 import { apiFetch } from './api';
 
 async function call<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
@@ -83,7 +83,7 @@ export async function listRevisions(articleId: string): Promise<Revision[]> {
 
 /** เก็บของเดิมก่อนแก้ ล้มเหลว (เช่นบทความยังอยู่แค่ในเครื่อง) ไม่ขวางการแก้ */
 export async function saveRevision(articleId: string, content: string, note: string) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) return;
   const { error } = await supabase.from('article_revisions').insert({ article_id: articleId, user_id: user.id, content, note });
   if (error) console.warn('[Revision]', error.message);

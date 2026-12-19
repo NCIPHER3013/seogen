@@ -393,7 +393,7 @@ export default function Finder({ t, sites, known, busy: busyAction, onFlash, ope
         </aside>
 
         {chosen.length > 0 && canPick && (
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.3)] backdrop-blur lg:hidden">
+          <div className="max-md:!bottom-16 md:max-lg:!left-[5.25rem] fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.3)] backdrop-blur lg:hidden">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
               <span className="font-semibold text-[#10231B]">เลือก {chosen.length} คำ</span>
               <button className={`rounded text-sm text-slate-500 underline ${ring}`} onClick={() => setChosen([])}>ล้าง</button>

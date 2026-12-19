@@ -11,7 +11,7 @@ import Mascot from '@/components/Mascot';
 import AppLayout from '@/components/AppLayout';
 import { PlatformLogo } from '@/components/PlatformLogos';
 import { NextStep } from '@/components/ProjectFlow';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { field, label, panel, primary, quiet, segment, segmentItem } from '@/lib/ui';
 import { testWebhook } from '@/lib/tools';
 import { setProjectSite, unlinkSite } from '@/lib/campaignSync';
@@ -404,7 +404,7 @@ export default function Sites() {
   };
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    currentUser().then(({ data: { user } }) => {
       if (user) setUser(user);
       else navigate('/', { replace: true }); // replace: ไม่ให้ URL ที่อาจมีรหัสค้างในประวัติ
     });

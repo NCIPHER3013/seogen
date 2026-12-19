@@ -1,5 +1,5 @@
 import { writeMeta } from './tools';
-import { supabase } from './supabase';
+import { supabase, currentUser } from './supabase';
 
 export type ArticleStatus = 'Draft' | 'Generating' | 'Completed' | 'Published';
 
@@ -25,7 +25,7 @@ export interface ArticleMeta {
 }
 
 export async function fetchUserArticles(): Promise<Article[]> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) return [];
 
   const { data, error } = await supabase
@@ -59,7 +59,7 @@ export async function fetchArticleContents(ids: string[]): Promise<Record<string
 }
 
 export async function fetchArticleById(id: string): Promise<Article | null> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) return null;
 
   const { data, error } = await supabase
@@ -77,7 +77,7 @@ export async function fetchArticleById(id: string): Promise<Article | null> {
 }
 
 export async function saveArticle(title: string, content: string, status: ArticleStatus = 'Completed', existingId?: string, keyword?: string, language?: string, meta?: ArticleMeta): Promise<Article | null> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) {
     console.warn('User not logged in, cannot save article to Supabase');
     return null;
@@ -139,7 +139,7 @@ export async function saveArticle(title: string, content: string, status: Articl
 }
 
 export async function deleteArticle(id: string): Promise<boolean> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await currentUser();
   if (!user) return false;
 
   const { error } = await supabase

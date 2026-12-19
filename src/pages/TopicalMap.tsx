@@ -11,7 +11,7 @@ import { field, label, panel, primary, quiet, segment, segmentItem } from '@/lib
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import mermaid from 'mermaid';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { fetchProjects, saveProject, deleteProject, TopicalMapProject } from '@/lib/topical_maps';
 import { useProject, useProjectState } from '@/lib/project';
 import SendToCampaign from '@/components/SendToCampaign';
@@ -383,7 +383,7 @@ export default function TopicalMap() {
 
   const openSpace = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await currentUser();
       if (!user) return;
       const { workspaceId, projects: list } = await loadWorkspace();
       const wanted = localStorage.getItem(activeProjectKey(user.id));
@@ -1100,7 +1100,7 @@ export default function TopicalMap() {
         {view === 'choose' && renderChooser()}
         {view === 'create' && renderCreate()}
         {view === 'plan' && renderWorkspace()}
-        {notice && <p role="status" className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-[#0C2A1E] px-4 py-2.5 text-sm font-medium text-white shadow-lg">{notice}</p>}
+        {notice && <p role="status" className="max-md:!bottom-20 fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-[#0C2A1E] px-4 py-2.5 text-sm font-medium text-white shadow-lg">{notice}</p>}
       </div>
     </AppLayout>
   );

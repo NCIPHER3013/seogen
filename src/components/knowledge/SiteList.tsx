@@ -1,9 +1,10 @@
 // หน้ารายการเว็บ: หนึ่งการ์ด = หนึ่งเว็บ มีคะแนนของตัวเอง กดเข้าไปดู/แก้ได้เสมอ
 import { useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, FileUp, Globe, Loader2, PenLine, RotateCcw, Sparkles, X } from 'lucide-react';
-import { field, panel, primary, quiet } from '@/lib/ui';
+import { AlertTriangle, ArrowDown, ArrowRight, FileUp, Globe, Loader2, PenLine, RotateCcw, Sparkles, X } from 'lucide-react';
+import Mascot from '@/components/Mascot';
+import { panel, primary, quiet } from '@/lib/ui';
 import SiteLogo from './SiteLogo';
-import { hostOf, whenText } from './model';
+import { hostOf, whenText, TOPICS } from './model';
 
 export interface Card {
   id: string; name: string; url?: string; kind: 'web' | 'pdf' | 'self'; isMain: boolean; at?: string; use: boolean;
@@ -80,25 +81,45 @@ export function SiteCard({ card, onOpen, onToggleUse, onCancel, onRetry, onDismi
   );
 }
 
-/** โปรเจ็กต์ที่ยังไม่มีเว็บเลย: ช่องเดียวให้ใส่ลิงก์ */
+/** โปรเจ็กต์ที่ยังไม่มีเว็บเลย: ซ้ายใส่ลิงก์ ขวาบอกว่าจะได้อะไรกลับมา */
 export function EmptyLanding({ onUrl, onPdf, onSelf }: { onUrl: (url: string) => void; onPdf: (file: File) => void; onSelf: () => void }) {
   const [url, setUrl] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const other = 'inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/25 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-emerald-300';
   return (
-    <div className={`${panel} mx-auto max-w-2xl p-8 text-center sm:p-10`}>
-      <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#E6F4EE] text-[#0B8A62]"><Globe className="size-7" /></span>
-      <h2 className="mt-5 text-2xl font-bold text-[#10231B]">ใส่ลิงก์เว็บของคุณ</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">AI จะอ่านเว็บแล้วสรุปธุรกิจ บริการ คีย์เวิร์ด และจุดแข็งให้ครบ 7 เรื่อง คุณตรวจและแก้ได้ ใช้เวลาราว 2-3 นาที เราไม่แก้อะไรบนเว็บของคุณ</p>
-      <form className="mx-auto mt-6 flex max-w-md flex-col gap-2.5 sm:flex-row" onSubmit={e => { e.preventDefault(); if (url.trim().length > 2) onUrl(url.trim()); }}>
-        <label className="sr-only" htmlFor="landing-url">ที่อยู่เว็บไซต์</label>
-        <input id="landing-url" autoFocus value={url} onChange={e => setUrl(e.target.value)} className={field} placeholder="เช่น example.com" />
-        <button type="submit" disabled={url.trim().length < 3} className={`${primary} shrink-0 whitespace-nowrap`}><Sparkles className="size-4" />สแกนเว็บนี้</button>
-      </form>
-      <p className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
-        <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="เลือกไฟล์ PDF" onChange={e => { const f = e.target.files?.[0]; if (f) onPdf(f); e.target.value = ''; }} />
-        <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 font-semibold text-slate-600 underline underline-offset-4 hover:text-slate-900"><FileUp className="size-4" />ไม่มีเว็บ? ใช้ PDF</button>
-        <button type="button" onClick={onSelf} className="inline-flex items-center gap-1.5 font-semibold text-slate-600 underline underline-offset-4 hover:text-slate-900"><PenLine className="size-4" />กรอกเอง</button>
-      </p>
+    <div className={`${panel} grid overflow-hidden !rounded-3xl fill-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]`}>
+      <div className="relative flex flex-col justify-center overflow-hidden bg-[#0C2A1E] p-6 text-white sm:p-10 xl:p-14">
+        <span aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-[#0B8A62]/30" />
+        <Mascot pose="laptop" className="relative mb-5 h-28 self-start sm:h-36 lg:h-48" />
+        <h2 className="relative text-3xl font-bold leading-snug sm:text-4xl">วางลิงก์เว็บ<br />ที่เหลือ AI อ่านให้</h2>
+        <p className="relative mt-3 max-w-md text-emerald-100/85">ใช้เวลาราว 2-3 นาที แล้วคุณตรวจและแก้ได้ทุกข้อ เราไม่แก้อะไรบนเว็บของคุณ</p>
+        <p className="relative mt-7 inline-flex items-center gap-1.5 self-start rounded-full bg-[#F2A93B] px-3 py-1 text-sm font-bold text-[#10231B]"><ArrowDown className="size-4" />ใส่ลิงก์เว็บตรงนี้</p>
+        <form className="look-here relative mt-3 flex max-w-xl flex-col gap-2 rounded-2xl border-2 bg-white p-2 sm:flex-row" onSubmit={e => { e.preventDefault(); if (url.trim().length > 2) onUrl(url.trim()); }}>
+          <label className="sr-only" htmlFor="landing-url">ที่อยู่เว็บไซต์</label>
+          <span className="flex min-w-0 flex-1 items-center gap-2 px-3 text-slate-400">
+            <Globe className="size-5 shrink-0" />
+            <input id="landing-url" autoFocus value={url} onChange={e => setUrl(e.target.value)} className="h-12 min-w-0 flex-1 bg-transparent text-base text-[#10231B] outline-none" placeholder="เช่น example.com" />
+          </span>
+          <button type="submit" disabled={url.trim().length < 3} className={`${primary} !h-12 shrink-0 whitespace-nowrap`}><Sparkles className="size-4" />สแกนเว็บนี้</button>
+        </form>
+        <div className="relative mt-3 grid max-w-xl grid-cols-2 gap-2">
+          <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="เลือกไฟล์ PDF" onChange={e => { const f = e.target.files?.[0]; if (f) onPdf(f); e.target.value = ''; }} />
+          <button type="button" onClick={() => fileRef.current?.click()} className={other}><FileUp className="size-4" />ไม่มีเว็บ? ใช้ PDF</button>
+          <button type="button" onClick={onSelf} className={other}><PenLine className="size-4" />กรอกเอง</button>
+        </div>
+      </div>
+
+      <div className="p-6 sm:p-10 xl:p-14">
+        <h3 className="text-lg font-bold text-[#10231B]">AI จะสรุปให้ {TOPICS.length} เรื่อง</h3>
+        <ul className="mt-4 divide-y divide-slate-100">
+          {TOPICS.map(({ id, k, q, Icon }) => (
+            <li key={id} className="flex items-center gap-3.5 py-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#E6F4EE] text-[#0B8A62]"><Icon className="size-5" /></span>
+              <span className="min-w-0"><b className="block text-[#10231B]">{k}</b><span className="block text-sm text-slate-500">{q}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

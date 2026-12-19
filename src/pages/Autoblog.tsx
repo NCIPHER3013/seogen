@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, FileText, Loader2, MousePointerClick, Pause, Play, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/components/AppLayout';
-import { supabase } from '@/lib/supabase';
+import { supabase, currentUser } from '@/lib/supabase';
 import { getWorkspaceId, listSites, type Site } from '@/lib/wordpress';
 import { fetchArticleContents } from '@/lib/articles';
 import {
@@ -513,7 +513,7 @@ function Calendar({ jobs, covers, run, busy }: { jobs: Job[]; covers: Covers; ru
       </div>
 
       {holding && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur lg:left-[16rem]">
+        <div className="max-md:!bottom-16 md:max-lg:!left-[5.25rem] fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur lg:left-[16rem]">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 sm:px-8">
             <p className="text-base font-semibold text-[#10231B]">เลือกไว้ {selected.length} บทความ</p>
             <label className="flex items-center gap-2 text-sm text-slate-600"><Clock className="size-4" />เวลาลง
@@ -547,7 +547,7 @@ export default function Autoblog() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
+    currentUser().then(({ data: { user } }) => (user ? setUser(user) : navigate('/', { replace: true })));
   }, [navigate]);
 
   const load = useCallback(async () => {
